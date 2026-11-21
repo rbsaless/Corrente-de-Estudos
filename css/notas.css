@@ -91,3 +91,14 @@ img.nt-miss{cursor:default;padding:10px;font-size:.85rem;opacity:.7}
  .nt-tb{flex-wrap:nowrap;overflow-x:auto}
  #nt-pop{position:fixed;left:8px;right:8px;margin-top:0;top:auto;bottom:12px}
 }
+/* ===== Notas em largura total ===== */
+/* Só quando a tela de Notas está aberta: o .wrap (1080px) é compartilhado com as outras telas */
+.wrap:has(#pg-notas:not([hidden])){max-width:none;padding-left:14px;padding-right:14px}
+#pg-notas .nt{grid-template-columns:clamp(250px,20vw,340px) minmax(0,1fr);gap:16px}
+#pg-notas .nt-side{max-height:calc(100vh - 90px)}
+#pg-notas .nt-main{min-height:calc(100vh - 110px)}
+#pg-notas .nt-ed{min-height:70vh}
+@media(max-width:720px){
+ .wrap:has(#pg-notas:not([hidden])){padding-left:12px;padding-right:12px}
+ #pg-notas .nt{grid-template-columns:1fr}
+}
