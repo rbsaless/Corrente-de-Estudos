@@ -671,18 +671,41 @@ function pnHtml() {
         `<button class="${pnV === k ? "on" : ""}" data-a="pnv" data-v="${k}">${l}</button>`,
     )
     .join("")}</div>`;
-  const vis = (o) =>
-    !o.x.done &&
-    !o.x.exam &&
-    (!o.x.date ||
-      o.x.date < t ||
-      (pnV === "week" ? wk.includes(o.x.date) : o.x.date.slice(0, 7) === pnM));
+  const inPer = (d) =>
+    !d || (pnV === "week" ? wk.includes(d) : d.slice(0, 7) === pnM);
   const subs =
     A.map((s) => {
-      const L = (s.topics || [])
-        .filter((x) => vis({ s, x }))
-        .sort((a, b) => ((a.date || "9") < (b.date || "9") ? -1 : 1));
-      return `<div class="pn-sub" style="--c:${s.color}"><b style="color:${s.color}">● ${esc(s.name)}</b>${L.map((x) => `<div class="pn-t"><div>${esc(x.name)} <small style="color:var(--muted)">${x.est ? "· " + hh(x.est) : ""}${x.date && x.date < t ? " · ⏰ atrasada" : ""}${!x.date ? " · sem dia" : ""}</small></div>${pnV === "week" ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${wk.map((k, i) => `<button class="btn${x.date === k ? " main" : ""}" style="padding:2px 7px;font-size:.72rem" data-a="pnset" data-id="${x.id}" data-k="${k}">${WD[i]}</button>`).join("")}</div>` : `<input type="date" value="${x.date || ""}" data-pndate="${x.id}" style="margin-top:4px">`}</div>`).join("")}
+      const rows = (s.topics || [])
+        .filter((x) => !x.done)
+        .map((x) => ({ x, sub: false }));
+      (s.topics || []).forEach((x) =>
+        (x.subs || []).forEach((y) => {
+          if (y.date && !y.done)
+            rows.push({
+              x: {
+                id: y.id,
+                name: "↳ " + y.name + " · " + x.name,
+                date: y.date,
+                est: 0,
+                sub: true,
+                pid: x.id,
+              },
+              sub: true,
+            });
+        }),
+      );
+      /* período selecionado + atrasadas + sem dia primeiro; demais datas ao final (nenhuma tarefa pendente some) */
+      const rk = (x) => (!x.date || x.date < t || inPer(x.date) ? 0 : 1);
+      const L = rows.sort(
+        (a, b) =>
+          rk(a.x) - rk(b.x) || ((a.x.date || "9") < (b.x.date || "9") ? -1 : 1),
+      );
+      return `<div class="pn-sub" style="--c:${s.color}"><b style="color:${s.color}">● ${esc(s.name)}</b>${L.map(
+        ({ x, sub }) => {
+          const out = rk(x) === 1;
+          return `<div class="pn-t"${out ? ' style="opacity:.7"' : ""}><div><span role="button" tabindex="0" data-a="tedit" data-id="${s.id}" data-tid="${sub ? x.pid : x.id}" title="Editar tarefa" style="cursor:pointer;text-decoration:underline dotted">${x.exam ? "📝 " : ""}${esc(x.name)}</span> <small style="color:var(--muted)">${x.est ? "· " + hh(x.est) : ""}${x.date && x.date < t ? " · ⏰ atrasada" : ""}${!x.date ? " · sem dia" : ""}${out ? " · 📅 " + br(x.date) : ""}</small> <button class="btn" style="padding:1px 7px;font-size:.72rem" data-a="tedit" data-id="${s.id}" data-tid="${sub ? x.pid : x.id}" aria-label="Editar tarefa">✏️</button></div>${sub || x.exam ? "" : pnV === "week" ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${wk.map((k, i) => `<button class="btn${x.date === k ? " main" : ""}" style="padding:2px 7px;font-size:.72rem" data-a="pnset" data-id="${x.id}" data-k="${k}">${WD[i]}</button>`).join("")}</div>` : `<input type="date" value="${x.date || ""}" data-pndate="${x.id}" style="margin-top:4px">`}</div>`;
+        },
+      ).join("")}
   <div style="display:flex;gap:6px;margin-top:8px"><input id="pn-n-${s.id}" placeholder="Nova tarefa" maxlength="80" style="flex:1;min-width:0"><input id="pn-e-${s.id}" type="number" min="0" step="5" placeholder="min" style="width:64px"><button class="btn" data-a="pnadd" data-sid="${s.id}">+</button></div></div>`;
     }).join("") || '<p class="sub">Adicione uma matéria na aba Matérias.</p>';
   const P = planBuild(0),
@@ -694,7 +717,7 @@ function pnHtml() {
   return `<div class="mgs"><div class="ch"><h2 style="text-transform:none">🧭 Planejador</h2>${seg}</div>
  <p class="sub" style="margin-top:0">Escolha um dia no calendário e distribua as tarefas. Tudo aqui é o mesmo dado do Calendário, do Plano semanal e das Matérias: mudou aqui, mudou lá. Bolinhas: 🟢 tarefas pendentes · 🔴 provas.</p>
  <div class="pn-lay"><div class="pn-cal"><div class="ch"><b>${MESES[m - 1]} de ${y}</b><span style="display:flex;gap:6px"><button class="btn" data-a="pnnav" data-v="-1" aria-label="Mês anterior">‹</button><button class="btn" data-a="pnnav" data-v="0">Hoje</button><button class="btn" data-a="pnnav" data-v="1" aria-label="Próximo mês">›</button></span></div><div class="cg">${cells}</div>${strip}</div>
- <div class="pn-tk"><b>${pnV === "week" ? "Semana de " + br(wk[0]) + " a " + br(wk[6]) : MESES[m - 1] + " de " + y}</b><p class="sub" style="margin:2px 0 0;font-size:.8rem">Pendentes, atrasadas e sem dia. Tarefa nova entra em ${br(pnSel)}.</p><div class="pn-grid">${subs}</div></div></div></div>
+ <div class="pn-tk"><b>${pnV === "week" ? "Semana de " + br(wk[0]) + " a " + br(wk[6]) : MESES[m - 1] + " de " + y}</b><p class="sub" style="margin:2px 0 0;font-size:.8rem">Todas as pendentes (as de outras datas ficam ao final, esmaecidas). Toque no nome ou no ✏️ para editar. Tarefa nova entra em ${br(pnSel)}.</p><div class="pn-grid">${subs}</div></div></div></div>
  ${tkHtml(true)}
  ${cfg("🎯 Meta e plano da semana", (P ? `<p class="sub" style="margin-top:0">Meta atual: <b style="color:var(--ink)">${hh(P.Teff)}</b> (${P.T.src}) · estudado <b style="color:var(--ink)">${hh(P.doneNow)}</b> · falta <b style="color:var(--ink)">${hh(P.remWeek)}</b>.</p>` : "") + `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">Meta semanal de tempo total: <input id="pn-gh" type="number" min="0" value="${Math.floor(gm / 60)}" style="width:60px">h <input id="pn-gm" type="number" min="0" max="59" value="${gm % 60}" style="width:60px">min <button class="btn" data-a="pngoal">Salvar meta</button></div><div style="margin-top:10px"><button class="btn main" data-a="plapply">➕ Adicionar plano sugerido ao calendário</button></div>`, 1)}
  ${cfg("📝 Provas próximas", ex.length ? ex.map((o) => `<div>📝 <b>${esc(o.s.name)}</b> · ${esc(o.x.name)} · ${br(o.x.date)} (${o.n === 0 ? "hoje" : "em " + o.n + " dia" + pl(o.n)})</div>`).join("") : '<p class="sub" style="margin:0">Nenhuma prova marcada.</p>')}
