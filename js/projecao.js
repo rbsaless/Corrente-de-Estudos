@@ -64,7 +64,7 @@
     (ix[k] || []).reduce((a, [x, y]) => a + (y - x) / 6e4, 0);
 
   /* ---------- modelo de projeção (mNow = minuto do dia em que a projeção é feita) ---------- */
-  function model(ix, map, k, mNow, tot) {
+  function modelOld(ix, map, k, mNow, tot) {
     const room = Math.max(0, DAY - mNow),
       H = [];
     for (let i = 1; i <= 45 && H.length < 20; i++) {
@@ -127,13 +127,148 @@
       den: H.length ? avg(H.map((h) => Math.max(0, h.ss - h.pre))) : 0,
     };
   }
+
+  /* ---------- modelo NOVO: histórico inteiro ponderado ---------- */
+  /* percentil ponderado (com interpolação); p=.5 é a mediana ponderada */
+  function wq(v, w, p) {
+    if (!v.length) return 0;
+    const o = v.map((x, i) => [x, w[i]]).sort((a, c) => a[0] - c[0]),
+      T = o.reduce((a, x) => a + x[1], 0);
+    let c = 0;
+    const pts = o.map(([x, wi]) => {
+      const m = (c + wi / 2) / T;
+      c += wi;
+      return [m, x];
+    });
+    if (p <= pts[0][0]) return pts[0][1];
+    for (let i = 1; i < pts.length; i++)
+      if (p <= pts[i][0]) {
+        const [m0, x0] = pts[i - 1],
+          [m1, x1] = pts[i];
+        return m1 > m0 ? x0 + ((x1 - x0) * (p - m0)) / (m1 - m0) : x1;
+      }
+    return pts[pts.length - 1][1];
+  }
+  const wavg = (L, f) => {
+    const T = L.reduce((a, h) => a + h.w, 0);
+    return T ? L.reduce((a, h) => a + h.w * f(h), 0) / T : 0;
+  };
+  const MAXD = 730,
+    RECENT = 90,
+    RECW = 2,
+    DOWK = 4;
+  function model(ix, map, k, mNow, tot) {
+    const room = Math.max(0, DAY - mNow),
+      kd = parse(k),
+      wd = kd.getDay(),
+      isSame = (i) => (((wd - i) % 7) + 7) % 7 === wd,
+      S1 = [];
+    /* 1) dias estudados com horário registrado (histórico inteiro) */
+    for (let i = 1; i <= MAXD; i++) {
+      const p = fmt(addD(kd, -i)),
+        m = map[p] || 0;
+      if (m <= 0) continue;
+      const sp = ix[p] || [],
+        ss = sesSum(ix, p);
+      if (sp.length && ss >= m * 0.8)
+        S1.push({
+          p,
+          i,
+          m,
+          ss,
+          pre: upTo(ix, p, mNow),
+          start: (sp[0][0] - dayMs(p)) / 6e4,
+          end: (sp[sp.length - 1][1] - dayMs(p)) / 6e4,
+          dow: isSame(i),
+        });
+    }
+    /* 2) dias sem estudo (depois do primeiro dia com horário) entram como 0 */
+    let H = S1.slice();
+    if (S1.length) {
+      const minI = Math.max(...S1.map((h) => h.i));
+      for (let i = 1; i < minI; i++) {
+        const p = fmt(addD(kd, -i));
+        if ((map[p] || 0) > 0) continue;
+        H.push({ p, i, m: 0, ss: 0, pre: 0, start: null, end: null, dow: isSame(i) });
+      }
+    }
+    /* 3) dias parecidos com hoje neste horário */
+    if (tot > 0) H = H.filter((h) => h.pre > 0);
+    /* 4) pesos: recência (últimos 90 dias valem o dobro) x dia da semana (mistura) */
+    H.forEach((h) => (h.w = h.i <= RECENT ? RECW : 1));
+    const same = H.filter((h) => h.dow),
+      oth = H.filter((h) => !h.dow),
+      Ws = same.reduce((a, h) => a + h.w, 0),
+      Wo = oth.reduce((a, h) => a + h.w, 0),
+      lam = Ws && Wo ? same.length / (same.length + DOWK) : Ws ? 1 : 0;
+    H.forEach((h) => {
+      h.w = h.dow ? (lam * h.w) / (Ws || 1) : ((1 - lam) * h.w) / (Wo || 1);
+    });
+    const act = [];
+    for (let i = 1; i <= 30; i++) {
+      const m = map[fmt(addD(kd, -i))] || 0;
+      if (m > 0) act.push(m);
+    }
+    const ok = H.length >= 3,
+      F = Math.max(tot, avg(act.slice(0, 7))),
+      st = H.filter((h) => h.m > 0),
+      ws = H.map((h) => h.w),
+      rems = H.map((h) => Math.max(0, h.m - h.pre)),
+      sw = st.map((h) => h.w),
+      endT = st.length
+        ? Math.round(wq(st.map((h) => h.end), sw, 0.5))
+        : 22 * 60,
+      startT = st.length
+        ? Math.round(wq(st.map((h) => h.start), sw, 0.5))
+        : null,
+      preT = st.length ? wavg(st, (h) => h.pre) : null,
+      /* ritmo de hoje vs. o normal até este horário (ajuste suave, no máx. ±15%) */
+      adj =
+        tot > 0 && preT > 0
+          ? Math.max(0.85, Math.min(1.15, 1 + 0.3 * (tot / preT - 1)))
+          : 1,
+      sm = upTo(ix, k, mNow),
+      first = (ix[k] || [])[0],
+      win = first ? (dayMs(k) + mNow * 6e4 - first[0]) / 6e4 : 0,
+      rate = first && win >= 15 ? Math.min(1, sm / win) : null,
+      remAct = Math.max(0, Math.min(endT, 1380) - mNow),
+      B = rate != null ? tot + rate * remAct : null;
+    let std,
+      low,
+      opt,
+      remMid = 0,
+      remLow = 0,
+      remOpt = 0;
+    if (ok) {
+      remMid = Math.min(wq(rems, ws, 0.5) * adj, room);
+      remLow = Math.min(wq(rems, ws, 0.25) * adj, room);
+      remOpt = Math.min(wq(rems, ws, 0.75) * adj, room);
+      std = tot + remMid;
+      low = tot + remLow;
+      opt = tot + remOpt;
+    } else {
+      std = B != null ? B : F;
+      low = Math.max(tot, std * 0.8);
+      opt = std * 1.25;
+    }
+    std = Math.round(Math.max(tot, std));
+    low = Math.round(Math.min(std, Math.max(tot, low)));
+    opt = Math.round(Math.max(std, opt));
+    return {
+      ok, H, rems, ws, adj, remMid, remLow, remOpt, mNow, tot, std, low, opt,
+      B: B != null ? Math.round(B) : null,
+      rate, endT, startT, preT, F,
+      den: H.length ? wavg(H, (h) => Math.max(0, h.ss - h.pre)) : 0,
+    };
+  }
+
   /* forma do resto do dia (0 em mNow → 1 no fim): como seus dias costumam se distribuir */
   function shapeFn(ix, M) {
     return (t) => {
       if (t >= DAY) return 1;
       if (t <= M.mNow) return 0;
       if (M.H.length && M.den > 0) {
-        const num = avg(M.H.map((h) => Math.max(0, upTo(ix, h.p, t) - h.pre)));
+        const num = wavg(M.H, (h) => Math.max(0, upTo(ix, h.p, t) - h.pre));
         return Math.max(0, Math.min(1, num / M.den));
       }
       return (t - M.mNow) / (DAY - M.mNow);
@@ -159,6 +294,7 @@
         low: M.low,
         std: M.std,
         opt: M.opt,
+        v: 2,
         n: M.H.length,
         sh: Array.from({ length: 13 }, (_, i) => +sh(NOON + i * 60).toFixed(3)),
       };
@@ -245,10 +381,11 @@
     return pts;
   }
   function typCurve(ix, M) {
-    if (!M.H.length) return null;
+    const SD = M.H.filter((h) => h.m > 0);
+    if (!SD.length) return null;
     const pts = [];
     for (let t = 0; t <= DAY; t += 30)
-      pts.push([t, avg(M.H.map((h) => upTo(ix, h.p, t)))]);
+      pts.push([t, wavg(SD, (h) => upTo(ix, h.p, t))]);
     return pts;
   }
   function fwdCurve(M, sh, target) {
@@ -375,7 +512,8 @@
         "|" +
         Object.values(map).reduce((a, v) => a + v, 0) +
         "|" +
-        Object.keys(S.projFrz || {}).length;
+        Object.keys(S.projFrz || {}).length +
+        "|v2";
     if (btC && btC.key === key) return btC.rows;
     const rows = [];
     for (let i = 1; i <= W; i++) {
@@ -386,6 +524,7 @@
       CPS.forEach((c) => {
         const tot = upTo(ix, k, c),
           M = model(ix, map, k, c, tot),
+          Mo = modelOld(ix, map, k, c, tot),
           f = c === NOON ? (S.projFrz || {})[k] : null,
           real = !!(f && f.n >= 3);
         r.c[c] = {
@@ -397,6 +536,8 @@
           opt: real ? f.opt : M.opt,
           B: M.B,
           F: Math.round(M.F),
+          nw: M.std,
+          old: Mo.std,
         };
       });
       rows.push(r);
@@ -427,6 +568,8 @@
     gLow = (o) => o.low,
     gOpt = (o) => o.opt,
     gB = (o) => o.B,
+    gNw = (o) => o.nw,
+    gOld = (o) => o.old,
     gF = (o) => o.F;
   function cover(S0) {
     const L = S0.L,
@@ -548,6 +691,12 @@
     const skill = sn.mae > 0 ? Math.round((1 - sp.mae / sn.mae) * 100) : 0;
     o += `<div class="hsum" style="margin-top:10px">${rdCd(String(sp.n), "dias testados (de " + rows.length + " com horário)")}${rdCd(hh(sp.mae) + " · " + Math.round(sp.mape * 100) + "%", "erro médio da projeção padrão")}${rdCd(Math.round(cv.inn * 100) + "%", "dos dias dentro da faixa piso–otimista (ideal ≈ 50%)")}${rdCd((skill > 0 ? "+" : "") + skill + "%", "mais precisa que a média simples de 7 dias")}</div>`;
     o += `<p class="sub" style="margin:8px 0 0">Resultado ficou ${b(Math.round(cv.up * 100) + "% das vezes acima")} do otimista e ${b(Math.round(cv.dn * 100) + "% abaixo")} do piso (o ideal é cerca de 25% de cada lado). Viés da padrão: ${b(sgn(sp.bias))} ${sp.bias > 10 ? "(você tende a estudar mais do que o previsto)" : sp.bias < -10 ? "(você tende a estudar menos do que o previsto)" : "(sem tendência clara)"}.</p>`;
+    const cN = stats(rows, pjHc, gNw),
+      cO = stats(rows, pjHc, gOld);
+    if (cN.n >= 8 && cO.n >= 8) {
+      const g = cO.mae > 0 ? Math.round((1 - cN.mae / cO.mae) * 100) : 0;
+      o += `<p class="sub" style="margin:6px 0 0">🆚 ${b("Modelo novo × antigo")} (às ${hrs}h): erro médio ${b(hh(cN.mae))} (${Math.round(cN.mape * 100)}%) contra ${hh(cO.mae)} (${Math.round(cO.mape * 100)}%) no antigo → ${b((g > 0 ? "+" : "") + g + "%")} ${g > 0 ? "mais preciso" : g < 0 ? "menos preciso" : "igual"}.</p>`;
+    }
     /* por horário */
     o += `<p class="sub" style="margin:14px 0 4px">${b("Por horário em que a projeção é feita")} <small>(projeção padrão)</small></p>`;
     o += `<div style="overflow-x:auto"><table class="pj-tb"><thead><tr><th>Às</th><th>Dias</th><th>Erro médio</th><th>Erro %</th><th>Acerta ±20%</th><th>Na faixa</th><th>vs média simples</th></tr></thead><tbody>${CPS.map(
@@ -688,13 +837,13 @@
     o += `<h3>🔎 Leitura detalhada</h3>`;
     if (M.ok) {
       o += rdLn(
-        `📚 ${b("Padrão:")} até ${hmm(mNow)} você costuma ter ${hh(M.preT)} e depois ainda estuda ≈${hh(avg(M.rems))} (média de ${M.H.length} dias) → fecha em ≈${b(hh(M.std))}.`,
+        `📚 ${b("Padrão:")} até ${hmm(mNow)} você costuma ter ${hh(M.preT)} e depois ainda estuda ≈${hh(M.remMid)} (mediana ponderada de ${M.H.length} dias) → fecha em ≈${b(hh(M.std))}.`,
       );
       o += rdLn(
-        `🚀 ${b("Otimista:")} nos 25% melhores dos ${M.H.length} dias usados, depois deste horário você estudou ≈${hh(pctl(M.rems, 0.75))} ou mais → fecha em ≈${b(hh(M.opt))}.`,
+        `🚀 ${b("Otimista:")} nos 25% melhores dos ${M.H.length} dias usados, depois deste horário você estudou ≈${hh(M.remOpt)} ou mais → fecha em ≈${b(hh(M.opt))}.`,
       );
       o += rdLn(
-        `🧱 ${b("Piso:")} nos dias mais fracos você estudou só ≈${hh(pctl(M.rems, 0.25))} depois deste horário → ≈${b(hh(M.low))}.`,
+        `🧱 ${b("Piso:")} nos dias mais fracos você estudou só ≈${hh(M.remLow)} depois deste horário → ≈${b(hh(M.low))}.`,
       );
       if (M.preT > 0) {
         const x = Math.round(((tot - M.preT) / M.preT) * 100);
@@ -712,7 +861,12 @@
         need <= 0
           ? 100
           : Math.round(
-              (M.rems.filter((r) => r >= need).length / M.rems.length) * 100,
+              (M.H.reduce(
+                (a, h, i) => a + (M.rems[i] * M.adj >= need ? h.w : 0),
+                0,
+              ) /
+                (M.H.reduce((a, h) => a + h.w, 0) || 1)) *
+                100,
             );
       if (ref) {
         const need = ref - tot;
@@ -790,7 +944,7 @@
     return o;
   }
   const explain = () =>
-    `<details style="margin-top:12px"><summary class="sub" style="cursor:pointer">Como cada projeção é calculada</summary><div class="sub" style="font-size:.85rem;line-height:1.5;margin-top:6px"><p style="margin:4px 0"><b style="color:var(--ink)">Padrão:</b> o que você já estudou hoje + a média do que, nos seus últimos dias com horário registrado (até 20), foi estudado depois deste mesmo horário. É a mesma do Resumo, e muda sempre que o total ou a hora muda.</p><p style="margin:4px 0"><b style="color:var(--ink)">Otimista:</b> o que você já estudou + o que os seus 25% melhores dias estudaram depois deste horário.</p><p style="margin:4px 0"><b style="color:var(--ink)">Piso:</b> o mesmo, com os 25% mais fracos. O trecho entre piso e otimista é a faixa provável do dia.</p><p style="margin:4px 0"><b style="color:var(--ink)">Congelada às 12:00:</b> a projeção padrão calculada com o que você tinha às 12:00 (e a faixa piso–otimista). Depois disso ela não é recalculada: serve para você ver, no fim do dia, o quanto a previsão acertou.</p><p style="margin:4px 0">Sem 3 dias com horário registrado, o app usa uma estimativa simples (ritmo de hoje ou média recente).</p></div></details>`;
+    `<details style="margin-top:12px"><summary class="sub" style="cursor:pointer">Como cada projeção é calculada</summary><div class="sub" style="font-size:.85rem;line-height:1.5;margin-top:6px"><p style="margin:4px 0"><b style="color:var(--ink)">Padrão:</b> o que você já estudou hoje + a média do que, em todo o seu histórico com horário registrado (últimos 90 dias pesam o dobro; o mesmo dia da semana pesa mais), foi estudado depois deste mesmo horário, pela mediana ponderada. É a mesma do Resumo, e muda sempre que o total ou a hora muda.</p><p style="margin:4px 0"><b style="color:var(--ink)">Otimista:</b> o que você já estudou + o que os seus 25% melhores dias estudaram depois deste horário.</p><p style="margin:4px 0"><b style="color:var(--ink)">Piso:</b> o mesmo, com os 25% mais fracos. O trecho entre piso e otimista é a faixa provável do dia.</p><p style="margin:4px 0"><b style="color:var(--ink)">Congelada às 12:00:</b> a projeção padrão calculada com o que você tinha às 12:00 (e a faixa piso–otimista). Depois disso ela não é recalculada: serve para você ver, no fim do dia, o quanto a previsão acertou.</p><p style="margin:4px 0">Sem 3 dias com horário registrado, o app usa uma estimativa simples (ritmo de hoje ou média recente).</p></div></details>`;
 
   /* ---------- encaixe na aba Acompanhar ---------- */
   const acomp = RPG.find((g) => g[0] === "acomp");
