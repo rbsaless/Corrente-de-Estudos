@@ -2,6 +2,9 @@
 
 Scripts globais (sem modulos), estado `S` em localStorage `corrente-estudos-v1`. Ordem de carga em index.html (core primeiro). lostaudio.js = audio base64 (4,8MB), highlight.min.js = lib.
 
+## js/configuracoes.js
+Página ⚙️ Configurações (tema, estilo/cor do calendário, cores das matérias, cronômetro, dados) e movimentação do #tm para cima do calendário. Prefs em localStorage `corrente-config`.
+
 ## js/awards.js (54KB)
 - Define: CATS, DONE, GEN0, LANG0, LOGY, MEMO, TOPN, addK, awTab, badge, best, build, byCat, card (+43)
 - Estado S: aw, ch, elos, leg, log, lz, shop, subjects

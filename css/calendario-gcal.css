@@ -26,15 +26,21 @@ body.gc-full #cal {
 
 /* 2. Bloco Principal Esticado (Altura quase total da janela) */
 .gc {
-  --gc-bg: #131314;
-  --gc-surf: #1e1f20;
-  --gc-surf2: #282a2c;
-  --gc-hov: rgba(255, 255, 255, 0.08);
-  --gc-bd: #333537;
-  --gc-tx: #e3e3e3;
-  --gc-mut: #9aa0a6;
-  --gc-acc: #8ab4f8;
-  --gc-acc-tx: #041e49;
+  /* Estilo "adaptado": herda as cores do tema geral (--bg, --surface, --ink...) */
+  --gc-bg: var(--surface);
+  --gc-surf: color-mix(in srgb, var(--surface) 94%, var(--ink));
+  --gc-surf2: var(--track);
+  --gc-hov: color-mix(in srgb, var(--ink) 9%, transparent);
+  --gc-bd: var(--line);
+  --gc-tx: var(--ink);
+  --gc-mut: var(--muted);
+  --gc-acc: var(--cal-acc, light-dark(#1a73e8, #8ab4f8));
+  --gc-acc-tx: var(--cal-acc-tx, light-dark(#fff, #041e49));
+  --gc-late: light-dark(#d93025, #f28b82);
+  --gc-pop: var(--surface);
+  --gc-out: color-mix(in srgb, var(--bg) 55%, transparent);
+  --gc-out-tx: var(--muted);
+  --gc-shadow: rgba(0, 0, 0, 0.25);
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -149,7 +155,7 @@ body.gc-full #cal {
   border-radius: 8px;
   padding: 4px 0;
   z-index: 40;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 6px 18px var(--gc-shadow);
 }
 .gc-menu[hidden] { display: none; }
 .gc-menu button {
@@ -160,7 +166,7 @@ body.gc-full #cal {
   font-size: 0.85rem;
 }
 .gc-menu button:hover { background: var(--gc-hov); }
-.gc-menu button.on { background: rgba(138, 180, 248, 0.16); color: var(--gc-acc); font-weight: 600; }
+.gc-menu button.on { background: color-mix(in srgb, var(--gc-acc) 16%, transparent); color: var(--gc-acc); font-weight: 600; }
 
 /* Segmento Agenda / Tarefas */
 .gc-seg {
@@ -176,7 +182,7 @@ body.gc-full #cal {
   justify-content: center;
 }
 .gc-seg button.on {
-  background: rgba(138, 180, 248, 0.22);
+  background: color-mix(in srgb, var(--gc-acc) 22%, transparent);
   color: var(--gc-acc);
 }
 
@@ -211,14 +217,14 @@ body.gc-full #cal {
   padding: 0 22px 0 14px;
   border-radius: 16px;
   background: var(--gc-surf2) !important;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 2px 6px var(--gc-shadow);
   font-size: 0.92rem;
   font-weight: 500;
   transition: background 0.15s, box-shadow 0.15s;
 }
 .gc-create:hover {
-  background: #333639 !important;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+  background: var(--gc-pop) !important;
+  box-shadow: 0 4px 10px var(--gc-shadow);
 }
 
 .gc-mh {
@@ -236,7 +242,7 @@ body.gc-full #cal {
   text-align: center;
   border-radius: 14px;
 }
-.gc-mr.wk { background: rgba(138, 180, 248, 0.12); }
+.gc-mr.wk { background: color-mix(in srgb, var(--gc-acc) 12%, transparent); }
 
 .gc-mw span {
   font-size: 0.7rem;
@@ -256,9 +262,9 @@ body.gc-full #cal {
   justify-content: center;
 }
 .gc-md:hover { background: var(--gc-hov); }
-.gc-md.out { color: #5f6368; }
+.gc-md.out { color: var(--gc-out-tx); }
 .gc-md.today { background: var(--gc-acc); color: var(--gc-acc-tx); font-weight: 700; }
-.gc-md.sel { background: rgba(138, 180, 248, 0.25); color: var(--gc-acc); font-weight: 600; }
+.gc-md.sel { background: color-mix(in srgb, var(--gc-acc) 25%, transparent); color: var(--gc-acc); font-weight: 600; }
 
 /* Coluna Central: Grade Mensal & Semanal Esticada */
 .gc-main {
@@ -289,10 +295,10 @@ body.gc-full #cal {
   min-width: 0;
   overflow: hidden;
   position: relative;
-  background: linear-gradient(180deg, rgba(138, 180, 248, var(--heat, 0%)), transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gc-acc) var(--heat, 0%), transparent), transparent);
 }
 .gc-cell:nth-child(7n) { border-right: none; }
-.gc-cell.out { background-color: rgba(0, 0, 0, 0.25); color: var(--gc-mut); }
+.gc-cell.out { background-color: var(--gc-out); color: var(--gc-mut); }
 .gc-cell.sel { box-shadow: inset 0 0 0 1px var(--gc-acc); }
 
 .gc-dh {
@@ -369,7 +375,7 @@ body.gc-full #cal {
   border: 1px solid var(--gc-bd);
   border-radius: 12px;
   padding: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 8px 24px var(--gc-shadow);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -437,7 +443,7 @@ body.gc-full #cal {
   min-height: 24px;
 }
 .wk-sd {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--gc-hov);
   border-left: 3px solid var(--c, var(--gc-acc));
   border-radius: 4px;
   padding: 2px 5px;
@@ -486,7 +492,7 @@ body.gc-full #cal {
 }
 .wk-ev.dn { opacity: 0.55; text-decoration: line-through; }
 .wk-ss {
-  background: rgba(138, 180, 248, 0.16);
+  background: color-mix(in srgb, var(--gc-acc) 16%, transparent);
   border: 1px dashed var(--c, var(--gc-acc));
   color: var(--gc-tx);
   z-index: 3;
@@ -556,7 +562,7 @@ body.gc-full #cal {
   font-size: 0.85rem;
   font-weight: 500;
 }
-.gc-add:hover { background: rgba(138, 180, 248, 0.12); }
+.gc-add:hover { background: color-mix(in srgb, var(--gc-acc) 12%, transparent); }
 
 .gc-tl {
   flex: 1;
@@ -569,7 +575,7 @@ body.gc-full #cal {
   color: var(--gc-mut);
   margin: 12px 4px 6px;
 }
-.gc-tsec.late { color: #f28b82; }
+.gc-tsec.late { color: var(--gc-late); }
 
 .gc-tr {
   display: flex;
@@ -596,7 +602,7 @@ body.gc-full #cal {
 }
 .gc-tr.dn .gc-ck {
   background: var(--c, var(--gc-acc));
-  color: #131314;
+  color: var(--gc-bg);
 }
 
 .gc-tb { flex: 1; min-width: 0; }
@@ -614,7 +620,7 @@ body.gc-full #cal {
   color: var(--gc-mut);
 }
 .gc-chp svg { width: 12px; height: 12px; }
-.gc-chp.late { color: #f28b82; border-color: rgba(242, 139, 130, 0.4); }
+.gc-chp.late { color: var(--gc-late); border-color: color-mix(in srgb, var(--gc-late) 40%, transparent); }
 
 .gc-ts {
   font-size: 0.7rem;
@@ -678,7 +684,7 @@ body.gc-full #cal {
   background: var(--gc-acc);
 }
 .gc-lg i.r {
-  background: rgba(138, 180, 248, 0.2);
+  background: color-mix(in srgb, var(--gc-acc) 20%, transparent);
   border: 1px dashed var(--gc-acc);
 }
 /* Remove o fundo colorido antigo (.wk-tc) das tarefas no painel lateral */
@@ -703,10 +709,29 @@ body.gc-full #cal {
 }
 
 .gc-tasks .gc-chp.late {
-  color: #f28b82 !important;
-  border-color: rgba(242, 139, 130, 0.4) !important;
+  color: var(--gc-late) !important;
+  border-color: color-mix(in srgb, var(--gc-late) 40%, transparent) !important;
 }
 
 .gc-tasks .gc-ts {
   color: var(--c, var(--gc-mut)) !important;
+}
+
+/* ===== Estilo "padrão" (preto original) — escolhido em Configurações ===== */
+:root[data-cal="classic"] .gc {
+  --gc-bg: #131314;
+  --gc-surf: #1e1f20;
+  --gc-surf2: #282a2c;
+  --gc-hov: rgba(255, 255, 255, 0.08);
+  --gc-bd: #333537;
+  --gc-tx: #e3e3e3;
+  --gc-mut: #9aa0a6;
+  --gc-acc: var(--cal-acc, #8ab4f8);
+  --gc-acc-tx: var(--cal-acc-tx, #041e49);
+  --gc-pop: #333639;
+  --gc-out: rgba(0, 0, 0, 0.25);
+  --gc-out-tx: #5f6368;
+  --gc-shadow: rgba(0, 0, 0, 0.5);
+  --gc-late: #f28b82;
+  color-scheme: dark;
 }

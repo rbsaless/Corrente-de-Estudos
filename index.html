@@ -14,7 +14,8 @@
 <link rel="stylesheet" href="css/github-dark.min.css">
 <link rel="stylesheet" href="css/notas.css?v=3">
 <link rel="stylesheet" href="css/awards.css">
-<link rel="stylesheet" href="css/calendario-gcal.css">
+<link rel="stylesheet" href="css/calendario-gcal.css?v=2">
+<link rel="stylesheet" href="css/configuracoes.css">
 </head>
 <body>
 <div class="wrap">
@@ -39,12 +40,13 @@
   <button class="btn" data-a="nav" data-p="lumi"><span id="lm-ico" style="display:inline-flex;vertical-align:middle;margin-right:6px"></span>Lumi<span id="lm-bd" class="lm-bd" hidden></span></button>
   <button class="btn" data-a="nav" data-p="lumiia"><span id="lia-ico" style="display:inline-flex;vertical-align:middle;margin-right:6px"></span>Lumi IA</button>
   <button class="btn" data-a="nav" data-p="feed">💡 Feed &amp; Coach</button> <!-- NOVO v20 -->
+  <button class="btn" data-a="nav" data-p="config">⚙️ Configurações</button>
   <button class="btn" id="exp">💾 Salvar</button>
   <button class="btn" id="imp">Importar backup</button>
   <input type="file" id="file" accept=".json" hidden>
  </div>
 </header>
-<div class="add" id="tm" hidden></div>
+<div id="tm-home"><div class="add" id="tm" hidden></div></div>
 <div id="lzp"></div>
 <div id="chb"></div>
 <div id="panel"></div>
@@ -69,6 +71,7 @@
 </div>
 <div id="rp-cal" hidden>
  <div id="rvc"></div>
+ <div id="tm-cal-slot"></div>
  <section class='cal' id='cal' aria-label='Calendário'></section>
 </div>
 <div id="rp-obj" hidden>
@@ -132,6 +135,10 @@
  <section id="coach-sec" aria-label="Coach de estudos"></section>
  <section id="feed-sec" aria-label="Feed contínuo de aprendizados"></section>
 </div>
+<div class="page" id="pg-config" hidden>
+ <div class="ptop"><button class="btn" data-a="back" aria-label="Voltar para a tela inicial">← Início</button><h1>⚙️ Configurações</h1></div>
+ <section id="cfg" aria-label="Configurações do aplicativo"></section>
+</div>
 </div>
 
 <dialog id="dlg"><div class="dl" id="dlBody"></div></dialog>
@@ -171,6 +178,7 @@
 <script src="js/lostaudio.js"></script>
 <script src="js/lumi-ia.js" defer></script>
 <script src="js/calendario-gcal.js"></script>
+<script src="js/configuracoes.js"></script>
 <script>document.addEventListener("DOMContentLoaded",function(){try{render()}catch(e){console.error(e)}})</script>
 </body>
 </html>
