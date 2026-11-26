@@ -90,7 +90,11 @@
 
   const CAT = [
     ["pro", "🛡️ Proteção", ["frz", "min", "pdv", "pdl", "pmg", "pas", "dof"]],
-    ["imp", "🚀 Impulso", ["bst", "bsx", "xp2", "gld", "elx", "lzx", "lzm"]],
+    [
+      "imp",
+      "🚀 Impulso",
+      ["bst", "bsx", "xp2", "gld", "elx", "lzx", "lzm", "mad", "prv"],
+    ],
     ["div", "🎮 Diversão", ["tjg", "tvg", "tsr", "tgl", "tci", "tpr"]],
     ["sor", "🎲 Sorte e cofre", ["bau", "bau2", "cof"]],
   ];
