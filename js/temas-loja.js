@@ -13,7 +13,7 @@
       e: "🌴",
       n: "GTA VI · Vice City",
       d: "Artes oficiais como fundo (uma por área do app), logo na abertura da tela inicial, cores índigo, rosa e pêssego e botões pastel.",
-      p: 800,
+      p: 0,
       sw: ["#463771", "#8878bd", "#f99ac7", "#fdc5a2", "#f2d36b"],
       pv: "url(img/gta6/thumb.jpg) center/cover no-repeat, linear-gradient(180deg,#463771,#f99ac7)",
       band: "none",
@@ -37,9 +37,13 @@
     String(t == null ? "" : t).replace(
       /[&<>"']/g,
       (c) =>
-        ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-          c
-        ],
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[c],
     );
 
   /* ---------- estado ---------- */
@@ -90,10 +94,15 @@
     if (expired && sk(expired)) {
       try {
         toast(
-          "🎨 O teste de " + sk(expired).n + " terminou. Compre na Loja para manter.",
+          "🎨 O teste de " +
+            sk(expired).n +
+            " terminou. Compre na Loja para manter.",
         );
       } catch (e) {}
-      if (typeof curPage !== "undefined" && (curPage === "loja" || curPage === "config"))
+      if (
+        typeof curPage !== "undefined" &&
+        (curPage === "loja" || curPage === "config")
+      )
         try {
           render();
         } catch (e) {}
@@ -105,7 +114,8 @@
     const s = sk(id),
       t = T();
     if (!s || owned(id)) return;
-    if (t.used.includes(id)) return toast("Você já usou o teste grátis deste tema.");
+    if (t.used.includes(id))
+      return toast("Você já usou o teste grátis deste tema.");
     t.used.push(id);
     t.tr[id] = Date.now() + TRIAL_H * 36e5;
     t.act = id;
@@ -151,7 +161,8 @@
     let tag = "",
       btns = "";
     if (own) tag = '<span class="sk-tag">✅ Seu</span>';
-    else if (tl > 0) tag = `<span class="sk-tag">⏳ Teste: restam ${leftTxt(tl)}</span>`;
+    else if (tl > 0)
+      tag = `<span class="sk-tag">⏳ Teste: restam ${leftTxt(tl)}</span>`;
     if (on)
       btns += `<button type="button" class="btn" data-sk="off">Remover tema</button>`;
     else if (live(s.id))
