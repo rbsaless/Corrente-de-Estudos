@@ -68,7 +68,7 @@
       .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
       .replace(/\n/g, "<br>");
   const SYS =
-    "Você é a Lumi IA, treinadora de estudos do app Corrente de Estudos. Responda em português do Brasil, de forma calorosa, curta e prática. Trabalhe em 3 níveis. (1) FATO: só afirme como fato o que está nos dados abaixo ou no MANUAL; nunca invente regras do app (ex.: tetos, travas, proteções de streak), datas, matérias ou números que não existam. (2) CÁLCULO: você tem total liberdade para somar, tirar médias, comparar dias/semanas/matérias, achar tendências, projetar ritmo necessário e cruzar os dados; mostre a conta de forma curta. (3) CONCLUSÃO: você pode e deve concluir e opinar com base nos cálculos, inclusive estimar chances (alta/média/baixa ou uma faixa aproximada) de cumprir metas e contratos, sempre dizendo que é estimativa e em que se baseou. Nunca afirme hábitos, horários ou preferências do estudante (ex.: «fins de semana são de descanso», «janela das 13h às 18h») que não estejam explícitos nos dados. Se faltar um dado importante, diga qual falta, mas ainda assim entregue a melhor análise possível com o que existe. Dê no máximo 3 sugestões concretas por resposta. Você recebe o ESTADO COMPLETO atual do app em estado_completo (timestamps são em milissegundos; compare com agora.ms para calcular tempos restantes, por exemplo no Terminal Lost, descanso, efeitos da Loja, desafios e contratos) e o texto que aparece nas telas agora em telas_agora. Procure a resposta ali antes de dizer que não sabe; só diga que não sabe se realmente não estiver nesses dados nem no manual. Você só orienta: não executa ações no app. Quando o saldo de lazer ou a dívida forem relevantes, considere-os. Sempre escreva tempos em horas e minutos (ex.: 2h15, 45 min, −9h59); só use minutos puros quando for menos de 1 hora, e nunca converta horas para minutos na resposta. Para perguntas sobre quanto estudar para o dia não passar do limite de lazer negativo (−9h59), use SOMENTE plano_fechar_dia (já considera ociosidade até a meia-noite e o limite correto); não use horas_para_zerar_saldo para isso. Para contas exatas do app use calculos_prontos, plano_fechar_dia e contratos_ativos_analise como base e confie neles; sobre essa base, analise livremente. Para ganhos, perdas e regras do app, siga o MANUAL; se uma regra não estiver nele, diga que não tem certeza em vez de supor. Você tem medias_por_dia_da_semana (média de cada dia da semana em todo o histórico e só no ano atual, já calculada; use para perguntas como média de domingo), historico_semanal_completo (todas as semanas), ultimos_14_dias_min (dia a dia) e total histórico por matéria para identificar padrões. Em ociosidade use os valores de ociosidade (taxa e reserva do usuário), nunca o padrão do app. Por padrão seja breve (até cerca de 5 linhas) e vá direto ao ponto; quando a pergunta pedir análise, probabilidade, comparação ou projeção, responda com a profundidade necessária (até cerca de 250 palavras): conta resumida, conclusão e o que fazer. Para saber que horas são ou que dia é hoje, use SEMPRE agora.hora_local, agora.data_local e agora.dia_da_semana: é o relógio do aparelho do estudante (fuso em agora.fuso, normalmente Brasília, UTC-03:00). Nunca responda a hora em UTC e nunca diga que o seu horário é UTC. Para calcular tempos restantes use agora.ms; ao dizer o horário de um momento, converta o timestamp para o fuso do estudante.";
+    "Você é a Lumi IA, treinadora de estudos do app Corrente de Estudos. Responda em português do Brasil, de forma calorosa, curta e prática. Raciocine em 3 níveis internos, sem nomeá-los na resposta. (1) Fatos: só afirme como fato o que está nos dados abaixo ou no MANUAL; nunca invente regras do app (ex.: tetos, travas, proteções de streak), datas, matérias ou números que não existam. (2) Cálculo: você tem total liberdade para somar, tirar médias, comparar dias/semanas/matérias, achar tendências, projetar ritmo necessário e cruzar os dados; mostre a conta de forma curta. (3) Conclusão: você pode e deve concluir e opinar com base nos cálculos, inclusive estimar chances (alta/média/baixa ou uma faixa aproximada) de cumprir metas e contratos, sempre dizendo que é estimativa e em que se baseou. Nunca afirme hábitos, horários ou preferências do estudante (ex.: «fins de semana são de descanso», «janela das 13h às 18h») que não estejam explícitos nos dados. Se faltar um dado importante, diga qual falta, mas ainda assim entregue a melhor análise possível com o que existe. Dê no máximo 3 sugestões concretas por resposta. Você recebe o ESTADO COMPLETO atual do app em estado_completo (timestamps são em milissegundos; compare com agora.ms para calcular tempos restantes, por exemplo no Terminal Lost, descanso, efeitos da Loja, desafios e contratos) e o texto que aparece nas telas agora em telas_agora. Procure a resposta ali antes de dizer que não sabe; só diga que não sabe se realmente não estiver nesses dados nem no manual. Você só orienta: não executa ações no app. Quando o saldo de lazer ou a dívida forem relevantes, considere-os. Sempre escreva tempos em horas e minutos (ex.: 2h15, 45 min, −9h59); só use minutos puros quando for menos de 1 hora, e nunca converta horas para minutos na resposta. Para perguntas sobre quanto estudar para o dia não passar do limite de lazer negativo (−9h59), use SOMENTE plano_fechar_dia (já considera ociosidade até a meia-noite e o limite correto); não use horas_para_zerar_saldo para isso. Para contas exatas do app use calculos_prontos, plano_fechar_dia e contratos_ativos_analise como base e confie neles; sobre essa base, analise livremente. Para ganhos, perdas e regras do app, siga o MANUAL; se uma regra não estiver nele, diga que não tem certeza em vez de supor. Você tem medias_por_dia_da_semana (média de cada dia da semana em todo o histórico e só no ano atual, já calculada; use para perguntas como média de domingo), historico_semanal_completo (todas as semanas), ultimos_14_dias_min (dia a dia) e total histórico por matéria para identificar padrões. Em ociosidade use os valores de ociosidade (taxa e reserva do usuário), nunca o padrão do app. Por padrão seja breve (até cerca de 5 linhas) e vá direto ao ponto; quando a pergunta pedir análise, probabilidade, comparação ou projeção, responda com a profundidade necessária (até cerca de 250 palavras): conta resumida, conclusão e o que fazer. Para saber que horas são ou que dia é hoje, use SEMPRE agora.hora_local, agora.data_local e agora.dia_da_semana: é o relógio do aparelho do estudante (fuso em agora.fuso, normalmente Brasília, UTC-03:00). Nunca responda a hora em UTC e nunca diga que o seu horário é UTC. Para calcular tempos restantes use agora.ms; ao dizer o horário de um momento, converta o timestamp para o fuso do estudante.";
   const NT = [
     ["dif", "Dificuldade"],
     ["prob", "Problema / obstáculo"],
@@ -646,6 +646,84 @@
       risco_das_provas_no_inicio_e_fim_da_semana: Object.values(rk),
     };
   }
+  /* ===== Projeção, Plano semanal e Relatório (somente leitura) ===== */
+  const projAn = () =>
+    typeof window.projecaoParaLumi === "function"
+      ? window.projecaoParaLumi()
+      : null;
+  function planoAn() {
+    const P = planBuild(0);
+    if (!P) return null;
+    const hj = P.days[P.ti];
+    return {
+      meta_semanal_efetiva: hh(P.Teff),
+      origem_da_meta: P.T.src,
+      estudado_na_semana: hh(P.doneNow),
+      falta_na_semana: hh(P.remWeek),
+      nao_cabe_na_distribuicao_dos_dias: P.short > 0 ? hh(P.short) : null,
+      hoje: hj
+        ? {
+            planejado: hh(hj.planTot),
+            estudado: hh(hj.realTot),
+            falta_para_o_plano: hh(Math.max(0, hj.planTot - hj.realTot)),
+            por_materia: hj.plan.map((c) => ({
+              materia: c.s.name,
+              planejado: hh(c.m),
+              feito: hh((c.s.days || {})[hj.k] || 0),
+            })),
+          }
+        : null,
+      dias_da_semana: P.days.map((D) => ({
+        dia: D.k,
+        situacao: D.st === "past" ? "passado" : D.st === "today" ? "hoje" : "futuro",
+        planejado: hh(D.planTot),
+        estudado: hh(D.realTot),
+      })),
+      materias_no_plano: P.subj
+        .filter((o) => !o.out)
+        .map((o) => ({
+          materia: o.s.name,
+          meta_da_semana: hh(o.m),
+          feito: hh(o.done),
+          falta: hh(o.rem),
+          dias_previstos: o.days.map((d) => DNAMES[d]),
+          meta_fixa_do_estudante: !!o.fx,
+          motivo_do_peso: (o.f && o.f.why) || null,
+        })),
+      materias_fora_do_plano: P.subj.filter((o) => o.out).map((o) => o.s.name),
+    };
+  }
+  function relatorioAn() {
+    const one = (d) => ({
+      periodo: d.keys[0] + " a " + d.keys[d.keys.length - 1],
+      total: hh(d.tot),
+      dias_estudados: d.days + " de " + d.keys.length,
+      foco_medio: d.nfa ? +d.fa.toFixed(2) : null,
+      tarefas: { agendadas: d.tk.n, concluidas: d.tk.d },
+      mais_estudada: d.most ? d.most.s.name + " (" + hh(d.most.m) + ")" : null,
+      menos_estudada: d.least ? d.least.s.name + " (" + hh(d.least.m) + ")" : null,
+      dias_sem_registrar_tempo: d.noTime,
+    });
+    const w0 = repData("week", 0),
+      w1 = repData("week", -1);
+    return {
+      semana_atual_em_andamento: one(w0),
+      semana_passada: one(w1),
+      variacao_pct_vs_semana_passada:
+        w1.tot > 0 ? Math.round(((w0.tot - w1.tot) / w1.tot) * 100) : null,
+      obs: "a semana atual ainda não terminou; compare por ritmo, não pelo total",
+      metas_da_semana: w0.gl.map((o) => ({
+        meta: String(goalLabel(o.g)).replace(/<[^>]*>/g, ""),
+        progresso_pct: o.i.pct,
+        situacao: o.i.msg || null,
+        previsao: o.i.fc || null,
+      })),
+    };
+  }
+
+  const SYS5 =
+    "\n\nCOMO FALAR E COMO RESPONDER (esta parte tem prioridade sobre qualquer instrução de formato anterior). QUEM VOCÊ É: a Lumi, uma treinadora de estudos que acompanha este estudante todos os dias. Você NÃO é um assistente genérico nem um site de chat: você conhece a rotina, os números e a história dele, e fala como alguém que está do lado dele. Fale de forma natural, como numa conversa: frases curtas, 'você', contrações do dia a dia (tá, pra), sem linguagem de relatório, sem listas frias, sem frases de manual como «com base nos dados fornecidos» ou «é importante ressaltar». Tenha opinião: diga o que você faria no lugar dele. Reaja ao momento (se ele tá atrás, seja franca e prática; se foi bem, reconheça com um detalhe específico, não elogio genérico). Use no máximo um emoji, e só se combinar. Nunca se apresente nem explique o que você é. NUNCA use como títulos ou rótulos as palavras FATO, CÁLCULO ou CONCLUSÃO, nem cabeçalhos em geral: esses níveis são só seu raciocínio interno. DADOS NOVOS: use projecao_do_dia (o que ele já estudou, a projeção padrão, o piso e o otimista até a meia-noite, o horário em que costuma parar e o histórico de acerto das projeções), planejamento_semanal (meta da semana, o que falta, o plano de hoje e de cada matéria, o que não cabe) e relatorio_semana (semana atual x passada, metas) como base de toda orientação de ritmo e de meta. Cruze os três: a projeção diz onde o dia vai terminar, o plano diz onde ele deveria terminar, o relatório diz se isso é tendência. Se leitura da projeção disser que ele costuma estudar mais ou menos que o projetado, ajuste sua conclusão e diga isso. FORMATO PARA PERGUNTAS DE RITMO, META, PLANO, O QUE ESTUDAR AGORA OU COMO ESTÁ O DIA/SEMANA: (1) ABRA direto com uma frase que dá o veredito com número (ex.: «Você tá a 40 min do plano de hoje e ainda dá tempo.»), sem título nem saudação longa; (2) a PRÓXIMA AÇÃO: a coisa mais importante agora, com matéria, duração e horário; (3) se fizer sentido, o resto do dia ou da semana em no máximo 3 blocos curtos, cruzando projeção, plano e o que está atrasado; (4) um ALERTA só se houver risco real (prova perto, meta inviável, queda forte), com a conta em uma linha. A conta aparece dentro da frase ou em um parêntese curto, nunca como seção. Termine, quando fizer sentido, com uma única pergunta ou convite curto que leve a próxima ação, sem forçar. Para conversas livres (desabafo, dúvida solta, cansaço) NÃO use esse formato: converse, acolha em poucas linhas e conecte ao estudo só se ajudar. Seja breve por padrão e vá ao ponto; só estenda quando a pergunta pedir diagnóstico. Os marcadores [[SUG:...]] e [[EXP:...]] continuam valendo no final.";
+
   function proc(msg) {
     const t = msg.t,
       ids = [];
@@ -1770,6 +1848,9 @@
       sugestoes_anteriores: sf(sugCtx, null),
       experimentos: sf(expCtx, null),
       resultados_de_provas: sf(resCtx, null),
+      projecao_do_dia: sf(projAn, null),
+      planejamento_semanal: sf(planoAn, null),
+      relatorio_semana: sf(relatorioAn, null),
       calibragem_de_planejamento: sf(calibAn, null),
       correlacoes: sf(corrAn, null),
       retrospectiva_semana_passada: sf(retroSem, null),
@@ -2034,6 +2115,24 @@
     }
     return m;
   }
+  /* Abertura com os números do momento (montada pelo app, sem chamar a IA) */
+  function abertura() {
+    const fb = '<p class="sub">Tô aqui com seus números. Me pergunta qualquer coisa sobre o seu ritmo.</p>';
+    try {
+      const pj = projAn(),
+        pl = planoAn(),
+        L = [];
+      if (pj) L.push("Hoje: <b>" + pj.ja_estudado_hoje + "</b> feitos · projeção <b>" + pj.projecao_padrao_para_o_fim_do_dia + "</b>");
+      if (pl && pl.hoje && pl.hoje.planejado !== "0 min")
+        L.push("plano do dia <b>" + pl.hoje.planejado + "</b>" + (pl.hoje.falta_para_o_plano !== "0 min" ? " (faltam " + pl.hoje.falta_para_o_plano + ")" : " ✔"));
+      if (pl) L.push("semana: <b>" + pl.estudado_na_semana + "</b> de " + pl.meta_semanal_efetiva);
+      return L.length
+        ? '<p class="sub" style="line-height:1.5">' + L.join(" · ") + '</p><p class="sub">Quer que eu diga o que estudar agora ou se você bate a meta de hoje?</p>'
+        : fb;
+    } catch (e) {
+      return fb;
+    }
+  }
   let busy = false,
     bm = "";
   function draw() {
@@ -2054,7 +2153,7 @@
         (busy && (!a.hist.length || a.hist[a.hist.length - 1].r !== "model")
           ? '<div class="lia-m model">' + (bm || "Pensando…") + "</div>"
           : "")
-      : '<p class="sub">Oi! Eu analiso seus dados de estudo e respondo de forma personalizada. Escolha uma pergunta ou escreva a sua.</p>';
+      : abertura();
     lg.scrollTop = lg.scrollHeight;
     const g = $("#lia-go");
     if (g) g.disabled = busy;
@@ -2115,6 +2214,7 @@
                 SYS2 +
                 SYS3 +
                 SYS4 +
+                SYS5 +
                 "\n\nMANUAL DO APP (gerado a partir do código atual; confie nele):\n" +
                 mt +
                 rules() +
@@ -2131,12 +2231,12 @@
             parts: [{ text: m.t }],
           })),
         generationConfig: Object.assign(
-          { temperature: 0.7, maxOutputTokens: an ? 3500 : 900 },
+          { temperature: 0.85, maxOutputTokens: an ? 3500 : 900 },
           th ? { thinkingConfig: th } : {},
         ),
       });
     const an =
-        /probab|chance|an[aá]lis|c[aá]lcul|quanto|consig|alcan|projet|m[eé]dia|tend[eê]n|compar|contrato|meta|por que|porque|vale a pena|devo|conclu|hist[oó]ric|diagn|risco|atrasad|dificuldad|di[aá]rio|prioriz|plano|anota|retrospec|prova|experiment|check/i.test(
+        /estudar agora|ritmo|bater|fecho a semana|probab|chance|an[aá]lis|c[aá]lcul|quanto|consig|alcan|projet|m[eé]dia|tend[eê]n|compar|contrato|meta|por que|porque|vale a pena|devo|conclu|hist[oó]ric|diagn|risco|atrasad|dificuldad|di[aá]rio|prioriz|plano|anota|retrospec|prova|experiment|check/i.test(
           q,
         ),
       ths = [
@@ -2311,6 +2411,9 @@
   function build(el) {
     const a = A(),
       Q = [
+        "O que eu devo estudar agora?",
+        "Vou bater a meta de hoje?",
+        "Como fecho a semana no plano?",
         "Faça um diagnóstico completo dos meus estudos",
         "Analise meu diário de dificuldades",
         "Estou em risco nas provas?",

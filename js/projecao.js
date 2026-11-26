@@ -189,7 +189,16 @@
       for (let i = 1; i < minI; i++) {
         const p = fmt(addD(kd, -i));
         if ((map[p] || 0) > 0) continue;
-        H.push({ p, i, m: 0, ss: 0, pre: 0, start: null, end: null, dow: isSame(i) });
+        H.push({
+          p,
+          i,
+          m: 0,
+          ss: 0,
+          pre: 0,
+          start: null,
+          end: null,
+          dow: isSame(i),
+        });
       }
     }
     /* 3) dias parecidos com hoje neste horário */
@@ -216,10 +225,22 @@
       rems = H.map((h) => Math.max(0, h.m - h.pre)),
       sw = st.map((h) => h.w),
       endT = st.length
-        ? Math.round(wq(st.map((h) => h.end), sw, 0.5))
+        ? Math.round(
+            wq(
+              st.map((h) => h.end),
+              sw,
+              0.5,
+            ),
+          )
         : 22 * 60,
       startT = st.length
-        ? Math.round(wq(st.map((h) => h.start), sw, 0.5))
+        ? Math.round(
+            wq(
+              st.map((h) => h.start),
+              sw,
+              0.5,
+            ),
+          )
         : null,
       preT = st.length ? wavg(st, (h) => h.pre) : null,
       /* ritmo de hoje vs. o normal até este horário (ajuste suave, no máx. ±15%) */
@@ -255,9 +276,25 @@
     low = Math.round(Math.min(std, Math.max(tot, low)));
     opt = Math.round(Math.max(std, opt));
     return {
-      ok, H, rems, ws, adj, remMid, remLow, remOpt, mNow, tot, std, low, opt,
+      ok,
+      H,
+      rems,
+      ws,
+      adj,
+      remMid,
+      remLow,
+      remOpt,
+      mNow,
+      tot,
+      std,
+      low,
+      opt,
       B: B != null ? Math.round(B) : null,
-      rate, endT, startT, preT, F,
+      rate,
+      endT,
+      startT,
+      preT,
+      F,
       den: H.length ? wavg(H, (h) => Math.max(0, h.ss - h.pre)) : 0,
     };
   }
@@ -766,6 +803,65 @@
     o += `<p class="sub" style="margin:10px 0 0;font-size:.8rem">Só entram dias em que os blocos com horário cobrem pelo menos 80% do tempo estudado e em que havia 3 ou mais dias anteriores com horário. Dias sem estudo não entram.</p>`;
     return o;
   }
+
+  /* ---------- resumo somente-leitura para a Lumi IA ---------- */
+  window.projecaoParaLumi = function () {
+    const ix = index(),
+      map = allDayMap(),
+      dn = new Date(),
+      k = fmt(dn),
+      mNow = dn.getHours() * 60 + dn.getMinutes(),
+      tot = map[k] || 0,
+      M = model(ix, map, k, mNow, tot),
+      hist = [];
+    Object.keys(S.projFrz || {})
+      .sort()
+      .forEach((d) => {
+        const f = S.projFrz[d];
+        if (!f || d >= k) return;
+        hist.push({
+          d,
+          std: f.std,
+          low: f.low,
+          opt: f.opt,
+          real: Math.round(map[d] || 0),
+        });
+      });
+    const h = hist.slice(-21),
+      erro = h.length
+        ? h.reduce((a, x) => a + (x.real - x.std), 0) / h.length
+        : null,
+      dentro = h.filter((x) => x.real >= x.low && x.real <= x.opt).length;
+    return {
+      ja_estudado_hoje: hh(tot),
+      projecao_padrao_para_o_fim_do_dia: hh(M.std),
+      projecao_piso_dia_fraco: hh(M.low),
+      projecao_otimista_dia_forte: hh(M.opt),
+      ainda_deve_estudar_ate_a_meia_noite_no_cenario_padrao: hh(
+        Math.max(0, M.std - tot),
+      ),
+      horario_tipico_de_comecar: M.startT != null ? hmm(M.startT) : null,
+      horario_tipico_de_parar: hmm(M.endT),
+      minutos_ate_meia_noite: DAY - mNow,
+      base_da_projecao: M.ok
+        ? "baseada em " + M.H.length + " dias parecidos com hoje"
+        : "poucos dias comparáveis; estimativa menos confiável",
+      acerto_das_projecoes_congeladas_das_12h: h.length
+        ? {
+            dias_comparados: h.length,
+            real_ficou_entre_piso_e_otimista: dentro + " de " + h.length,
+            erro_medio_real_menos_projetado:
+              (erro >= 0 ? "+" : "−") + hh(Math.abs(erro)),
+            leitura:
+              erro > 20
+                ? "costuma estudar MAIS que o projetado"
+                : erro < -20
+                  ? "costuma estudar MENOS que o projetado"
+                  : "projeção costuma acertar",
+          }
+        : null,
+    };
+  };
 
   /* ---------- corpo da aba ---------- */
   function body() {
