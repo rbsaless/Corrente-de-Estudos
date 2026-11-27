@@ -2013,6 +2013,84 @@ function plFill(U, w, cap) {
 }
 
 const PL_CAP = 48; /* teto diário: 12h = 48 blocos de 15 min, somando todas as matérias */
+const PL_LATE = 12; /* teto de tarefas atrasadas por dia: 3h */
+const PL_RANK = { alta: 0, media: 1, baixa: 2 };
+/* Divide tot entre itens com limites [lo, hi] e pesos w: valor = clamp(k·w, lo, hi), soma = tot (busca binária em k).
+   Quem tem mínimo (tarefas, mín./semana) nunca fica abaixo dele; o resto divide o que sobra por pontos. */
+function plWF(it, tot) {
+  const val = (k) => it.map((o) => Math.min(o.hi, Math.max(o.lo, k * o.w))),
+    sum = (k) => val(k).reduce((a, b) => a + b, 0);
+  if (tot <= it.reduce((a, o) => a + o.lo, 0)) return it.map((o) => o.lo);
+  let a = 0,
+    b = 1;
+  while (sum(b) < tot && b < 1e12) b *= 2;
+  for (let n = 0; n < 60; n++) {
+    const m = (a + b) / 2;
+    if (sum(m) < tot) a = m;
+    else b = m;
+  }
+  return val(b);
+}
+/* Arredonda para inteiros mantendo a soma (maiores restos primeiro, respeitando hi) */
+function plInt(v, it, tot) {
+  const x = v.map((n) => Math.floor(n + 1e-9));
+  let r = Math.round(tot) - x.reduce((a, b) => a + b, 0);
+  const o = v
+    .map((n, i) => i)
+    .sort((p, q) => v[q] - x[q] - (v[p] - x[p]));
+  for (let k = 0; r > 0 && k < o.length * 3; k++) {
+    const i = o[k % o.length];
+    if (x[i] < it[i].hi) {
+      x[i]++;
+      r--;
+    }
+  }
+  return x;
+}
+const plEst = (x) =>
+  Math.max(15, Math.round((+x.est > 0 ? +x.est : planCfg().est) / 15) * 15);
+const plSkip = (s, x) =>
+  s.arch ||
+  impOf(s) === 0 ||
+  x.exam ||
+  x.gen ||
+  !x.date ||
+  x.name === "Estudar " + s.name;
+/* Tarefas que viram blocos fixos a partir do dia i: as do próprio dia, as dos dias seguintes e as atrasadas (até 21 dias; só na semana atual) */
+function plTasks(keys, i, off) {
+  const t0 = keys[i],
+    t1 = keys[6],
+    lim = fmt(addD(parse(t0), -21)),
+    L = [];
+  S.subjects.forEach((s) =>
+    (s.topics || []).forEach((x) => {
+      if (plSkip(s, x) || x.date > t1) return;
+      if (x.done && String(x.doneAt || "") < t0) return;
+      const late = x.date < t0;
+      if (late && (off !== 0 || x.date < lim)) return;
+      L.push({
+        s,
+        x,
+        late,
+        rank: x.prio in PL_RANK ? PL_RANK[x.prio] : 1,
+        m: plEst(x),
+      });
+    }),
+  );
+  return L;
+}
+/* Tarefas da semana já concluídas antes do dia i (o estudo delas já está no histórico; contam no mínimo da matéria) */
+function plTasksDone(keys, i) {
+  const m = {};
+  S.subjects.forEach((s) =>
+    (s.topics || []).forEach((x) => {
+      if (plSkip(s, x) || !x.done || !keys.includes(x.date)) return;
+      if (String(x.doneAt || "") >= keys[i]) return;
+      m[s.id] = (m[s.id] || 0) + plEst(x);
+    }),
+  );
+  return m;
+}
 function planBuild(off) {
   const A = S.subjects.filter((s) => !s.arch);
   if (!A.length) return null;
@@ -2025,12 +2103,28 @@ function planBuild(off) {
       fixed[g.sid] = (fixed[g.sid] || 0) + g.min;
   });
   const fs = Object.values(fixed).reduce((a, b) => a + b, 0),
-    W = E.filter((s) => !(s.id in fixed)).reduce(
-      (a, s) => a + planFactor(s).w,
-      0,
-    ),
-    rest = Math.max(0, T.m - fs);
-  /* meta semanal de cada matéria (mesma regra de antes) */
+    mon = addD(monday(now()), 7 * off),
+    keys = Array.from({ length: 7 }, (_, i) => fmt(addD(mon, i))),
+    t = fmt(now()),
+    ti = off === 0 ? (now().getDay() + 6) % 7 : 0,
+    hist = wdStrength();
+  /* 1) tarefas da semana por matéria: viram o mínimo de tempo da matéria */
+  const tkw = plTasksDone(keys, ti);
+  plTasks(keys, ti, off).forEach(
+    (o) => (tkw[o.s.id] = (tkw[o.s.id] || 0) + o.m),
+  );
+  /* 2) o resto da meta é dividido por pontos (importância, prioridade, dificuldade, provas...) respeitando mínimos e máximos */
+  const F = {};
+  E.forEach((s) => (F[s.id] = planFactor(s)));
+  const fl0 = T.m >= E.length * 90 ? 45 : 0,
+    fr = E.filter((s) => !(s.id in fixed)),
+    it = fr.map((s) => {
+      const lo = Math.max(tkw[s.id] || 0, s.pmin || 0, fl0);
+      return { lo, hi: s.pmax > 0 ? Math.max(s.pmax, lo) : Infinity, w: F[s.id].w };
+    }),
+    mv = plWF(it, Math.max(0, T.m - fs)),
+    M = {};
+  fr.forEach((s, k) => (M[s.id] = Math.round(mv[k] / 15) * 15));
   const subj = A.map((s) => {
     if (impOf(s) === 0)
       return {
@@ -2042,44 +2136,32 @@ function planBuild(off) {
         gd: false,
         out: true,
         allow: null,
+        tk: 0,
       };
-    const f = planFactor(s),
-      fx = s.id in fixed;
-    let m = fx ? fixed[s.id] : W ? (rest * f.w) / W : 0;
-    m = Math.round(m / 15) * 15;
-    if (!fx) {
-      const fl = Math.min(
-        Math.round(f.floor / 15) * 15,
-        Math.round((T.m * (f.urgent ? 0.7 : 0.4)) / 15) * 15,
-      );
-      if (fl > m) m = fl;
-      if (T.m >= E.length * 90 && m < 45) m = 45;
-    }
-    const w2 = wg.filter((g) => g.type === "weekdays" && g.sid === s.id),
-      allow = w2.length ? [...new Set(w2.flatMap((g) => g.wd))] : null;
+    const f = F[s.id],
+      fx = s.id in fixed,
+      w2 = wg.filter((g) => g.type === "weekdays" && g.sid === s.id),
+      allow =
+        s.pdays && s.pdays.length
+          ? s.pdays.slice()
+          : w2.length
+            ? [...new Set(w2.flatMap((g) => g.wd))]
+            : null;
     return {
       s,
-      m,
+      m: fx ? Math.max(fixed[s.id], tkw[s.id] || 0) : M[s.id],
       days: [],
       f,
       fx,
       gd: !!allow,
       allow,
-      lm: Math.min(
-        Math.round(f.floor / 15) * 15,
-        Math.round((T.m * (f.urgent ? 0.7 : 0.4)) / 15) * 15,
-      ),
+      tk: tkw[s.id] || 0,
     };
   });
-  const Teff = Math.max(
-    T.m,
-    subj.reduce((a, o) => a + o.m, 0),
-  );
-  const mon = addD(monday(now()), 7 * off),
-    keys = Array.from({ length: 7 }, (_, i) => fmt(addD(mon, i))),
-    t = fmt(now());
-  const ti = off === 0 ? (now().getDay() + 6) % 7 : 0,
-    hist = wdStrength();
+  /* Se tarefas, mínimos e metas fixas já passam da meta, a meta da semana sobe; se só os máximos limitam, ela desce */
+  const sumM = subj.reduce((a, o) => a + o.m, 0),
+    up = it.reduce((a, o) => a + o.lo, 0) + fs > T.m + 1,
+    Teff = up || it.reduce((a, o) => a + o.hi, 0) + fs < T.m ? sumM : T.m;
   const doneTo = (i, s) => {
     let v = 0;
     for (let j = 0; j < i; j++) v += s.days[keys[j]] || 0;
@@ -2093,83 +2175,159 @@ function planBuild(off) {
     const days = [];
     for (let d = i; d < 7; d++) days.push(d);
     const el = subj.filter((o) => !o.out && o.m > 0),
-      grid = subj.map(() => Array(7).fill(0));
+      ix = {},
+      mk = () => subj.map(() => Array(7).fill(0));
+    subj.forEach((o, k) => (ix[o.s.id] = k));
+    const grid = mk(),
+      tg = mk(),
+      lg = mk(),
+      placed = Array(7).fill(0),
+      lateU = Array(7).fill(0),
+      banned = subj.map(() => new Set()),
+      tl = [];
+    let short = 0;
+    const put = (k, d, u, g) => {
+      const n = Math.max(0, Math.min(u, PL_CAP - placed[d]));
+      if (n) {
+        grid[k][d] += n;
+        placed[d] += n;
+        if (g) g[k][d] += n;
+      }
+      return n;
+    };
+    /* a) travas manuais (0 = não estudar a matéria naquele dia) */
+    days.forEach((d) => {
+      const L = (S.planLock && S.planLock[keys[d]]) || {};
+      Object.keys(L).forEach((id) => {
+        const k = ix[id];
+        if (k == null || subj[k].out) return;
+        const u = Math.round(L[id] / 15);
+        if (u > 0) put(k, d, u, lg);
+        else banned[k].add(d);
+      });
+    });
+    /* b) tarefas: blocos fixos no dia delas (prioridade alta primeiro); se não couber, vão para os dias vizinhos */
+    plTasks(keys, i, off)
+      .filter((o) => ix[o.s.id] != null)
+      .sort((a, b) => a.rank - b.rank || a.x.date.localeCompare(b.x.date))
+      .forEach((o) => {
+        const k = ix[o.s.id],
+          di = keys.indexOf(o.x.date),
+          order =
+            o.late || di < i
+              ? days
+              : [di].concat(
+                  days.filter((d) => d < di).reverse(),
+                  days.filter((d) => d > di),
+                );
+        let u = o.m / 15;
+        for (const d of order) {
+          if (u <= 0) break;
+          const room = o.late
+            ? Math.min(PL_CAP - placed[d], PL_LATE - lateU[d])
+            : PL_CAP - placed[d];
+          const n = put(k, d, Math.min(u, Math.max(0, room)), tg);
+          if (n) {
+            if (o.late) lateU[d] += n;
+            u -= n;
+            tl.push({ s: o.s, x: o.x, d, m: n * 15 });
+          }
+        }
+        short += Math.max(0, u);
+      });
+    /* c) o que sobra de cada matéria (meta − tarefas − travas) é dividido pelos dias que ela aceita */
+    const KU = grid.map((g) => g.reduce((a, b) => a + b, 0)),
+      sumKU = KU.reduce((a, b) => a + b, 0),
+      fre = subj.map((o, k) =>
+        !o.out && o.m > 0
+          ? Math.max(
+              0,
+              Math.round(Math.max(0, o.m - doneTo(i, o.s)) / 15) - KU[k],
+            )
+          : 0,
+      );
     let U = Math.round(Math.max(0, Teff - totTo(i)) / 15);
     if (!el.length) U = 0;
-    const debt = subj.map((o) =>
-      !o.out && o.m > 0
-        ? Math.max(
-            0,
-            o.m - doneTo(i, o.s),
-            (o.lm || 0) - (o.s.days[keys[i]] || 0),
-          )
-        : 0,
-    );
-    const wsub = debt.some((v) => v > 0)
-      ? debt
-      : subj.map((o) => (!o.out && o.m > 0 ? o.f.w : 0));
-    const r = plFill(
-      U,
-      wsub,
-      subj.map(() => 1e9),
-    ).x;
-    const D = plFill(
-        U,
-        days.map((d) => hist[d]),
-        days.map(() => PL_CAP),
+    const Uf = Math.max(0, U - sumKU),
+      wsub = fre.some((v) => v > 0)
+        ? fre
+        : subj.map((o) => (!o.out && o.m > 0 ? o.f.w : 0)),
+      r = plFill(
+        Uf,
+        wsub,
+        subj.map(() => 1e9),
       ).x,
-      placed = Array(7).fill(0);
-    let short = 0;
+      dit = days.map((d) => ({ lo: placed[d], hi: PL_CAP, w: hist[d] + 15 })),
+      D = plInt(plWF(dit, sumKU + Uf), dit, sumKU + Uf),
+      cap = (d) => Math.max(0, D[d - i] - placed[d]),
+      pr = (k) => (subj[k].s.ppri != null ? subj[k].s.ppri : 1);
     const ord = subj
-      .map((o, ix) => ix)
-      .filter((ix) => r[ix] > 0)
+      .map((o, k) => k)
+      .filter((k) => r[k] > 0)
       .sort(
         (p, q) =>
+          pr(q) - pr(p) ||
           (subj[q].f.urgent ? 1 : 0) - (subj[p].f.urgent ? 1 : 0) ||
           (subj[q].allow ? 1 : 0) - (subj[p].allow ? 1 : 0) ||
           r[q] - r[p],
       );
-    ord.forEach((ix) => {
-      const o = subj[ix];
+    ord.forEach((k) => {
+      const o = subj[k];
       let ad = o.allow ? days.filter((d) => o.allow.includes(d)) : days;
       if (o.f.urgent) {
         const di = keys.indexOf(o.s.dl),
           u = di >= 0 ? days.filter((d) => d <= di) : days;
         ad = u.length ? u : days;
       }
+      ad = ad.filter((d) => !banned[k].has(d));
+      if (!ad.length) ad = days.filter((d) => !banned[k].has(d));
       if (!ad.length) ad = days;
       const res = plFill(
-        r[ix],
-        ad.map((d) => Math.max(0, D[d - i] - placed[d])),
+        r[k],
+        ad.map(cap),
         ad.map((d) => PL_CAP - placed[d]),
       );
-      ad.forEach((d, k) => {
-        grid[ix][d] += res.x[k];
-        placed[d] += res.x[k];
+      ad.forEach((d, q) => {
+        grid[k][d] += res.x[q];
+        placed[d] += res.x[q];
       });
       let left = res.left;
       if (left > 0) {
-        const od = days.filter((d) => !ad.includes(d)),
+        const od = days.filter((d) => !ad.includes(d) && !banned[k].has(d)),
           r2 = plFill(
             left,
-            od.map((d) => Math.max(0, D[d - i] - placed[d])),
+            od.map(cap),
             od.map((d) => PL_CAP - placed[d]),
           );
-        od.forEach((d, k) => {
-          grid[ix][d] += r2.x[k];
-          placed[d] += r2.x[k];
+        od.forEach((d, q) => {
+          grid[k][d] += r2.x[q];
+          placed[d] += r2.x[q];
         });
         left = r2.left;
       }
       short += left;
     });
-    return (memo[i] = { grid, short });
+    return (memo[i] = {
+      grid,
+      tg,
+      lg,
+      tl,
+      short,
+      tk: tg.map((g) => g.reduce((a, b) => a + b, 0)),
+    });
   };
   const snapW = (off === 0 && S.planSnap && S.planSnap[fmt(mon)]) || {};
-  const col = (i, d) =>
-    subj
-      .map((o, ix) => ({ s: o.s, m: dist(i).grid[ix][d] * 15 }))
+  const col = (i, d) => {
+    const q = dist(i);
+    return subj
+      .map((o, k) => ({
+        s: o.s,
+        m: q.grid[k][d] * 15,
+        tk: q.tg[k][d] * 15,
+        lk: q.lg[k][d] > 0,
+      }))
       .filter((c) => c.m > 0);
+  };
   const dayList = keys.map((k, d) => {
     const st =
       off === 0 ? (d < ti ? "past" : d === ti ? "today" : "future") : "future";
@@ -2200,14 +2358,16 @@ function planBuild(off) {
       real,
       realTot: real.reduce((a, c) => a + c.m, 0),
       snap,
+      tl: st === "past" ? [] : dist(ti).tl.filter((o) => o.d === d),
     };
   });
-  subj.forEach((o, ix) => {
-    const g = dist(ti).grid[ix];
+  const q0 = dist(ti);
+  subj.forEach((o, k) => {
+    const g = q0.grid[k];
     o.days = g.map((u, d) => (u > 0 ? d : -1)).filter((d) => d >= 0);
     o.done =
       off === 0
-        ? keys.slice(0, ti + 1).reduce((a, k) => a + (o.s.days[k] || 0), 0)
+        ? keys.slice(0, ti + 1).reduce((a, k2) => a + (o.s.days[k2] || 0), 0)
         : 0;
     o.rem = Math.max(0, o.m - o.done);
   });
@@ -2220,9 +2380,10 @@ function planBuild(off) {
     off,
     ti,
     Teff,
+    up,
     doneNow,
     remWeek: Math.max(0, Teff - doneNow),
-    short: dist(ti).short * 15,
+    short: q0.short * 15,
   };
 }
 
@@ -2249,6 +2410,32 @@ function planSnapSync(P) {
   return ch;
 }
 
+/* atributos/marcas dos blocos do plano: 📌 tem tarefa dentro, 🔒 tempo fixado por você */
+const plAt = (c, k) =>
+  ` role="button" tabindex="0" data-a="pllock" data-sid="${c.s.id}" data-k="${k}" data-m="${c.m}" title="Toque para fixar ou mudar o tempo desta matéria neste dia"`;
+const plTag = (c) => (c.tk ? " 📌" : "") + (c.lk ? " 🔒" : "");
+function plLock(k, sid, cur) {
+  const s = S.subjects.find((x) => x.id === sid);
+  if (!s) return;
+  const v = prompt(
+    `Quanto tempo de ${s.name} em ${bd(k).slice(0, 5)}? (minutos; 0 = não estudar nesse dia; vazio = voltar ao automático)`,
+    cur ? String(cur) : "60",
+  );
+  if (v === null) return;
+  S.planLock = S.planLock || {};
+  const L = (S.planLock[k] = S.planLock[k] || {});
+  if (v.trim() === "") delete L[sid];
+  else {
+    const x = parseFloat(v.replace(",", "."));
+    if (isNaN(x)) return;
+    L[sid] = Math.max(0, Math.min(720, Math.round(x / 15) * 15));
+  }
+  if (!Object.keys(L).length) delete S.planLock[k];
+  const old = fmt(addD(now(), -60));
+  Object.keys(S.planLock).forEach((d) => d < old && delete S.planLock[d]);
+  save();
+  render();
+}
 function planHtml() {
   const P = planBuild(pOff),
     seg = `<div class="seg" role="group" aria-label="Semana"><button class="${pOff === 0 ? "on" : ""}" data-a="plnav" data-v="0">Esta semana</button><button class="${pOff === 1 ? "on" : ""}" data-a="plnav" data-v="1">Próxima semana</button></div>`;
@@ -2270,7 +2457,7 @@ function planHtml() {
         chips = D.plan
           .map(
             (c) =>
-              `<span class="pc" style="--c:${c.s.color}">${esc(c.s.name)} · ${hh(c.m)}</span>`,
+              `<span class="pc" style="--c:${c.s.color}"${plAt(c, k)}>${esc(c.s.name)} · ${hh(c.m)}${plTag(c)}</span>`,
           )
           .join("");
       } else {
@@ -2293,7 +2480,7 @@ function planHtml() {
                   : `${hh(rm)} de ${hh(pm)}`
                 : `${hh(rm)} de ${hh(pm)}`
               : `${hh(rm)} (extra)`;
-            return `<span class="pc${pm ? "" : " ex"}" style="--c:${s.color}">${esc(s.name)} · ${txt}</span>`;
+            return `<span class="pc${pm ? "" : " ex"}" style="--c:${s.color}"${D.st === "today" && p ? plAt(p, k) : ""}>${esc(s.name)} · ${txt}${p ? plTag(p) : ""}</span>`;
           })
           .join("");
         sub = `<span class="pst">Planejado ${hh(D.planTot)} · Realizado ${hh(D.realTot)}${D.st === "past" && D.planTot ? (D.realTot >= D.planTot ? " ✅" : " ⚠️") : ""}</span>`;
@@ -2302,7 +2489,7 @@ function planHtml() {
         D.st === "future" && D.planTot
           ? ` <span style="font-weight:400;color:var(--muted)">· ${hh(D.planTot)}</span>`
           : "";
-      return `<div class="pd${k === t ? " today" : ""}${D.st === "past" ? " past" : ""}"><h4>${DIAS[i]} ${p2(d.getDate())}/${p2(d.getMonth() + 1)}${head}</h4>${sub}${chips || (D.st === "future" ? '<span class="sub" style="font-size:.8rem;margin:0">Descanso</span>' : "")}${exs.map((o) => `<span class="pe">📝 ${esc(o.x.name)}</span>`).join("")}${rv ? `<span class="pe">🔁 ${rv} revisã${rv === 1 ? "o" : "ões"}</span>` : ""}</div>`;
+      return `<div class="pd${k === t ? " today" : ""}${D.st === "past" ? " past" : ""}"><h4>${DIAS[i]} ${p2(d.getDate())}/${p2(d.getMonth() + 1)}${head}</h4>${sub}${chips || (D.st === "future" ? '<span class="sub" style="font-size:.8rem;margin:0">Descanso</span>' : "")}${D.tl.slice(0, 4).map((o) => `<span class="pe" title="Tarefa fixa no plano${o.x.prio ? " · prioridade " + (PR[o.x.prio] || "") : ""}">📌 ${esc(o.x.name)} · ${hh(o.m)}</span>`).join("")}${D.tl.length > 4 ? `<span class="pe">📌 +${D.tl.length - 4} tarefa${pl(D.tl.length - 4)}</span>` : ""}${exs.map((o) => `<span class="pe">📝 ${esc(o.x.name)}</span>`).join("")}${rv ? `<span class="pe">🔁 ${rv} revisã${rv === 1 ? "o" : "ões"}</span>` : ""}${D.st === "past" ? "" : `<select data-pladd="${k}" aria-label="Fixar tempo de uma matéria em ${DIAS[i]}" style="font-size:.75rem;margin-top:4px;max-width:100%"><option value="">＋ fixar matéria</option>${P.subj.filter((o) => !o.out).map((o) => `<option value="${o.s.id}">${esc(o.s.name)}</option>`).join("")}</select>`}</div>`;
     })
     .join("");
   let obj = "";
@@ -2323,25 +2510,42 @@ function planHtml() {
     P.short > 0
       ? `<div class="pwarn" role="alert">⚠️ <b>Meta fora de alcance.</b> Mesmo estudando 12h por dia até domingo, ainda faltariam <b>${hh(P.short)}</b> para fechar ${hh(P.Teff)} nesta semana. Sugestão: reduza a meta da semana para cerca de <b>${hh(Math.floor((P.Teff - P.short) / 15) * 15)}</b> ou reajuste as metas de matéria.<br><button class="btn" data-a="nav" data-p="metas">Ajustar metas</button></div>`
       : "";
-  const intro =
-    pOff === 0
-      ? `Meta de <b style="color:var(--ink)">${hh(P.Teff)}</b> na semana (${P.T.src}). Já estudado: <b style="color:var(--ink)">${hh(P.doneNow)}</b> · falta <b style="color:var(--ink)">${hh(P.remWeek)}</b>. Todo dia, o que falta é redistribuído de hoje até domingo, mais nos dias em que você costuma estudar mais (últimas 8 semanas), com no máximo 12h por dia. Dias passados ficam congelados.`
-      : `Projeção para a semana que vem: meta de <b style="color:var(--ink)">${hh(P.Teff)}</b> (${P.T.src}), distribuída pelos dias em que você costuma estudar mais, com no máximo 12h por dia. Ela é recalculada todo dia quando a semana começar.`;
+  const how = `Primeiro entram as <b style="color:var(--ink)">tarefas</b> (📌, no dia delas, pela estimativa e prioridade); o que sobra da meta vai para as matérias por <b style="color:var(--ink)">pontos</b> (importância, prioridade, dificuldade, provas), só nos dias que você marcou em cada matéria. Máximo de 12h por dia.${P.up ? ` A meta subiu para <b style="color:var(--ink)">${hh(P.Teff)}</b> porque tarefas e mínimos das matérias somam mais que ela.` : ""}`,
+    intro =
+      pOff === 0
+        ? `Meta de <b style="color:var(--ink)">${hh(P.Teff)}</b> na semana (${P.T.src}). Já estudado: <b style="color:var(--ink)">${hh(P.doneNow)}</b> · falta <b style="color:var(--ink)">${hh(P.remWeek)}</b>. ${how} Todo dia, o que falta é redistribuído de hoje até domingo. Dias passados ficam congelados.`
+        : `Projeção para a semana que vem: meta de <b style="color:var(--ink)">${hh(P.Teff)}</b> (${P.T.src}). ${how} Ela é recalculada todo dia quando a semana começar.`;
+  const cfg = planCfg(),
+    locked = P.days.some((D) => S.planLock && S.planLock[D.k]),
+    bar = `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin:8px 0">${plLab("Perfil do plano", `<select data-plcfg="prof" aria-label="Perfil do plano">${Object.entries(PL_PROF).map(([v, l]) => `<option value="${v}"${cfg.prof === v ? " selected" : ""}>${l}</option>`).join("")}</select>`)}${plLab("Tempo de tarefa sem estimativa (min)", `<input type="number" data-plcfg="est" min="15" max="240" step="15" value="${cfg.est}" style="width:90px" aria-label="Tempo padrão de tarefa sem estimativa">`)}${locked ? `<button class="btn" data-a="plunlock">Limpar travas da semana</button>` : ""}</div>`;
   return `<div class="mgs"><div class="ch"><h2 style="text-transform:none">Plano semanal sugerido</h2>${seg}</div>
  ${obj}${warn}
- <p class="sub" style="margin-top:0">${intro}</p>
+ <p class="sub" style="margin-top:0">${intro}</p>${bar}
  <div class="pg">${days}</div>
  <div class="fa" style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn main" data-a="plapply">Adicionar ao calendário</button></div>
- <p class="sub" style="margin:8px 0 0;font-size:.8rem">Só entram os blocos que ainda não existem no calendário; os já criados mantêm o tempo. Para hoje, entra o que ainda falta.</p></div>
- <div class="mgs"><h2>Peso por matéria</h2><p class="sub" style="margin-top:0">Ajuste a dificuldade, a importância, o conteúdo já visto, o domínio e o peso na prova de cada matéria (campos extras valem só para o plano; "—" = não informado). O plano e as sugestões se atualizam.</p>
- ${P.subj.map((o) => `<div class="mgc" style="--c:${o.s.color}"><div class="mgh"><div class="mgt">${esc(o.s.name)}<small>${o.out ? "fora do plano semanal · sem importância" : (o.m ? hh(o.m) + "/semana" : "sem tempo sugerido") + (pOff === 0 && o.m ? ` · feito ${hh(o.done)} · falta ${hh(o.rem)}` : "") + (o.days.length ? " · " + o.days.map((d) => DNAMES[d]).join(", ") : "") + (o.fx ? " · meta de tempo" : "") + (o.f.why ? " · " + o.f.why : "")}</small></div><label style="font-size:.8rem;color:var(--muted);display:flex;flex-direction:column;gap:2px">Dificuldade${diffSel(o.s)}</label><label style="font-size:.8rem;color:var(--muted);display:flex;flex-direction:column;gap:2px">Importância${impSel(o.s)}</label></div>${o.out ? "" : `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">${planExtra(o.s)}</div>`}</div>`).join("")}</div>`;
+ <p class="sub" style="margin:8px 0 0;font-size:.8rem">Só entram os blocos de estudo que ainda não existem no calendário (as tarefas 📌 já estão lá); os já criados mantêm o tempo. Para hoje, entra o que ainda falta. Toque num bloco de matéria para fixar ou mudar o tempo dele naquele dia (🔒); 0 = não estudar a matéria nesse dia.</p></div>
+ <div class="mgs"><h2>Peso por matéria</h2><p class="sub" style="margin-top:0">Ajuste a dificuldade, a importância, a prioridade no plano, os dias em que planeja estudar, o mínimo e o máximo por semana, o conteúdo já visto, o domínio e o peso na prova de cada matéria (campos extras valem só para o plano; "—" = não informado). O plano e as sugestões se atualizam.</p>
+ ${P.subj.map((o) => `<div class="mgc" style="--c:${o.s.color}"><div class="mgh"><div class="mgt">${esc(o.s.name)}<small>${o.out ? "fora do plano semanal · sem importância" : (o.m ? hh(o.m) + "/semana" : "sem tempo sugerido") + (pOff === 0 && o.m ? ` · feito ${hh(o.done)} · falta ${hh(o.rem)}` : "") + (o.days.length ? " · " + o.days.map((d) => DNAMES[d]).join(", ") : "") + (o.fx ? " · meta de tempo" : "") + (o.tk ? " · tarefas " + hh(o.tk) : "") + (o.f.why ? " · " + o.f.why : "")}</small></div><label style="font-size:.8rem;color:var(--muted);display:flex;flex-direction:column;gap:2px">Dificuldade${diffSel(o.s)}</label><label style="font-size:.8rem;color:var(--muted);display:flex;flex-direction:column;gap:2px">Importância${impSel(o.s)}</label></div>${o.out ? "" : `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">${planExtra(o.s)}</div>`}</div>`).join("")}</div>`;
 }
 document.addEventListener("click", (e) => {
-  const b = e.target.closest('[data-a="plnav"],[data-a="plapply"]');
+  const b = e.target.closest(
+    '[data-a="plnav"],[data-a="plapply"],[data-a="pllock"],[data-a="plunlock"]',
+  );
   if (!b) return;
   if (b.dataset.a === "plnav") {
     pOff = +b.dataset.v;
     renderRep();
+    return;
+  }
+  if (b.dataset.a === "pllock") {
+    plLock(b.dataset.k, b.dataset.sid, +b.dataset.m);
+    return;
+  }
+  if (b.dataset.a === "plunlock") {
+    const P0 = planBuild(pOff);
+    if (P0 && S.planLock) P0.days.forEach((D) => delete S.planLock[D.k]);
+    save();
+    render();
     return;
   }
   const P = planBuild(pOff);
@@ -2351,7 +2555,7 @@ document.addEventListener("click", (e) => {
   P.days.forEach((D) => {
     if (D.k < t) return;
     D.plan.forEach((c) => {
-      let m = D.k === t ? c.m - (c.s.days[t] || 0) : c.m;
+      let m = (D.k === t ? c.m - (c.s.days[t] || 0) : c.m) - (c.tk || 0);
       m = Math.floor(m / 15) * 15;
       if (m < 15) return;
       const nm = "Estudar " + c.s.name,
@@ -2363,6 +2567,7 @@ document.addEventListener("click", (e) => {
           Date.now().toString(36) +
           Math.random().toString(36).slice(2, 5),
         name: nm,
+        gen: true,
         date: D.k,
         prio: "media",
         est: m,
@@ -2381,6 +2586,31 @@ document.addEventListener("click", (e) => {
   save();
   render();
   toast(`${n} bloco${pl(n)} adicionado${pl(n)} ao calendário.`);
+});
+
+document.addEventListener("change", (e) => {
+  const d = e.target.dataset;
+  if (!d) return;
+  if (d.plcfg) {
+    S.planCfg = S.planCfg || {};
+    if (d.plcfg === "prof") S.planCfg.prof = e.target.value;
+    else {
+      const n = parseFloat(e.target.value);
+      S.planCfg.est = Math.max(15, Math.min(240, Math.round((n > 0 ? n : 45) / 15) * 15));
+    }
+    save();
+    render();
+  } else if (d.pladd && e.target.value) {
+    const sid = e.target.value;
+    e.target.value = "";
+    plLock(d.pladd, sid, 60);
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches('[data-a="pllock"]')) {
+    e.preventDefault();
+    e.target.click();
+  }
 });
 
 /* ----- Painel da tela inicial ----- */

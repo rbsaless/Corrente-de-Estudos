@@ -605,8 +605,27 @@ const impSel = (s) =>
   `<select data-imp="${s.id}" aria-label="Importância de ${esc(s.name)}">${[0, 1, 2, 3].map((n) => `<option value="${n}"${impOf(s) === n ? " selected" : ""}>${IMP[n]}</option>`).join("")}</select>`;
 const pSel = (s, k, lab, opts) =>
   `<label style="font-size:.8rem;color:var(--muted);display:flex;flex-direction:column;gap:2px">${lab}<select data-pf="${k}" data-sid="${s.id}" aria-label="${lab} de ${esc(s.name)}"><option value="">—</option>${opts.map(([v, l]) => `<option value="${v}"${s[k] === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>`;
+const plLab = (t, inner) =>
+  `<label style="font-size:.8rem;color:var(--muted);display:flex;flex-direction:column;gap:2px">${t}${inner}</label>`;
+const plHr = (v) => (v > 0 ? +(v / 60).toFixed(2) : "");
 const planExtra = (s) =>
-  `<label style="font-size:.8rem;color:var(--muted);display:flex;flex-direction:column;gap:2px">Prazo de entrega<input type="date" data-pd="${s.id}" value="${s.dl || ""}" aria-label="Prazo de ${esc(s.name)}"></label>` +
+  plLab(
+    "Prioridade no plano",
+    `<select data-ppri="${s.id}" aria-label="Prioridade de ${esc(s.name)} no plano">${PL_PRI.map((l, n) => `<option value="${n}"${(s.ppri != null ? s.ppri : 1) === n ? " selected" : ""}>${l}</option>`).join("")}</select>`,
+  ) +
+  `<div style="font-size:.8rem;color:var(--muted);display:flex;flex-direction:column;gap:2px">Dias que planejo estudar <small>(nenhum marcado = qualquer dia)</small><div style="display:flex;gap:4px;flex-wrap:wrap">${DNAMES.map((n, d) => `<button type="button" class="tq${(s.pdays || []).includes(d) ? " on" : ""}" data-pdy="${s.id}" data-d="${d}" aria-pressed="${(s.pdays || []).includes(d)}" aria-label="${n} para ${esc(s.name)}">${n}</button>`).join("")}</div></div>` +
+  plLab(
+    "Mín. por semana (h)",
+    `<input type="number" data-pmm="pmin" data-sid="${s.id}" min="0" max="84" step="0.25" value="${plHr(s.pmin)}" style="width:84px" aria-label="Mínimo semanal de ${esc(s.name)}">`,
+  ) +
+  plLab(
+    "Máx. por semana (h)",
+    `<input type="number" data-pmm="pmax" data-sid="${s.id}" min="0" max="84" step="0.25" value="${plHr(s.pmax)}" style="width:84px" aria-label="Máximo semanal de ${esc(s.name)}">`,
+  ) +
+  plLab(
+    "Prazo de entrega",
+    `<input type="date" data-pd="${s.id}" value="${s.dl || ""}" aria-label="Prazo de ${esc(s.name)}">`,
+  ) +
   pSel(s, "cov", "Conteúdo visto", [
     [10, "0–20%"],
     [30, "20–40%"],
@@ -627,6 +646,39 @@ const planExtra = (s) =>
     [2, "Alto"],
     [3, "Muito alto"],
   ]);
+/* Plano: prioridade, mín./máx. semanal e dias de estudo da matéria */
+document.addEventListener("change", (e) => {
+  const t = e.target.dataset;
+  if (!t || (!t.ppri && !t.pmm)) return;
+  const s = S.subjects.find((x) => x.id === (t.ppri || t.sid));
+  if (!s) return;
+  if (t.ppri) {
+    const v = +e.target.value;
+    if (v === 1) delete s.ppri;
+    else s.ppri = v;
+  } else {
+    const h = parseFloat(String(e.target.value).replace(",", ".")),
+      m = Math.round((h > 0 ? h : 0) * 4) * 15;
+    if (m > 0) s[t.pmm] = m;
+    else delete s[t.pmm];
+  }
+  save();
+  render();
+});
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-pdy]");
+  if (!b) return;
+  const s = S.subjects.find((x) => x.id === b.dataset.pdy);
+  if (!s) return;
+  const d = +b.dataset.d,
+    a = s.pdays || [];
+  s.pdays = a.includes(d)
+    ? a.filter((x) => x !== d)
+    : a.concat(d).sort((p, q) => p - q);
+  if (!s.pdays.length) delete s.pdays;
+  save();
+  render();
+});
 document.addEventListener("change", (e) => {
   const t = e.target.dataset;
   if (!t || !t.pd) return;
@@ -694,44 +746,54 @@ function subjFactor(s) {
     im,
   };
 }
-/* Plano semanal: fatores extras (tarefas atrasadas/pendentes, revisões vencidas, dias sem estudar, defasagem). Só usado no plano. */
+const PL_PROF = {
+  eq: "Equilibrado",
+  imp: "Foco em importância",
+  prazo: "Foco em prazos",
+};
+const PL_PRI = ["Secundária", "Normal", "Principal"];
+function planCfg() {
+  const c = S.planCfg || {};
+  return {
+    prof: PL_PROF[c.prof] ? c.prof : "eq",
+    est: c.est > 0 ? c.est : 45,
+  };
+}
+/* Plano semanal: PONTOS da matéria = importância × prioridade × dificuldade × urgência (prova/prazo) × ajustes (revisões, defasagem, conteúdo, domínio).
+   As tarefas NÃO entram nos pontos: elas viram blocos fixos no plano (ver planBuild). O perfil do plano muda o peso de importância x prazos. */
 function planFactor(s) {
   const f = subjFactor(s),
+    P = planCfg().prof,
     t = fmt(now()),
-    mon = monday(now()),
-    wk = [0, 1, 2, 3, 4, 5, 6].map((i) => fmt(addD(mon, i))),
     why = f.why ? [f.why] : [];
-  const T0 = () => (s.topics || []).filter((x) => !x.done && !x.exam),
-    T = (s.topics || []).filter((x) => !x.done && !x.exam && x.date),
-    late = T.filter((x) => x.date < t),
-    pend = T.filter((x) => x.date >= t && wk.includes(x.date));
-  const lateMin = late.reduce((a, x) => a + (x.est || 30), 0);
-  let m = 1;
-  if (late.length) {
-    m *= Math.min(2.5, 1 + 0.25 * late.length);
-    why.push(
-      `${late.length} tarefa${late.length > 1 ? "s" : ""} atrasada${late.length > 1 ? "s" : ""}`,
-    );
+  const pri = s.ppri != null ? s.ppri : 1,
+    iW = Math.pow(IMPW[f.im], P === "imp" ? 1.6 : P === "prazo" ? 0.7 : 1),
+    pW = Math.pow([0.6, 1, 1.8][pri], P === "imp" ? 1.3 : 1),
+    dW = [0.8, 1, 1.3][f.d - 1];
+  if (pri === 2) why.push("prioridade principal");
+  else if (pri === 0) why.push("prioridade secundária");
+  let b = 1;
+  if (f.ex) {
+    const n = f.ex.n;
+    b = n <= 3 ? 3 : n <= 7 ? 2 : n <= 14 ? 1.6 : n <= 30 ? 1.25 : 1;
   }
-  if (pend.length) {
-    m *= Math.min(1.3, 1 + 0.08 * pend.length);
-    why.push(`${pend.length} tarefa${pend.length > 1 ? "s" : ""} na semana`);
-  }
-  let urgent = false,
-    pendMin = 0;
+  let k = 1,
+    urgent = false;
   if (s.dl) {
     const dd = Math.round((parse(s.dl) - parse(t)) / 864e5);
     if (dd >= 0 && dd <= 21) {
-      const k =
-        dd <= 1 ? 3 : dd <= 3 ? 2.2 : dd <= 7 ? 1.6 : dd <= 14 ? 1.3 : 1.1;
-      m *= k;
+      k = dd <= 1 ? 1.8 : dd <= 3 ? 1.6 : dd <= 7 ? 1.4 : dd <= 14 ? 1.2 : 1.1;
       urgent = dd <= 3;
       why.push(
         `prazo ${dd === 0 ? "hoje" : dd === 1 ? "amanhã" : "em " + dd + " dias"}`,
       );
-      if (urgent) pendMin = T0().reduce((a, x) => a + (x.est || 30), 0);
     }
   }
+  const u = Math.min(
+    4,
+    Math.pow(b * k, P === "prazo" ? 1.3 : P === "imp" ? 0.6 : 0.85),
+  );
+  let m = 1;
   const rv = (S.rev || []).filter(
     (r) => r.sid === s.id && !r.done && r.date < t,
   ).length;
@@ -740,8 +802,8 @@ function planFactor(s) {
     why.push(`${rv} revisã${rv > 1 ? "ões vencidas" : "o vencida"}`);
   }
   let last = null;
-  Object.keys(s.days || {}).forEach((k) => {
-    if (s.days[k] > 0 && k <= t && (!last || k > last)) last = k;
+  Object.keys(s.days || {}).forEach((x) => {
+    if (s.days[x] > 0 && x <= t && (!last || x > last)) last = x;
   });
   if (last) {
     const gap = Math.round((parse(t) - parse(last)) / 864e5);
@@ -767,7 +829,6 @@ function planFactor(s) {
     else if (df <= 0.92) why.push("já bem atendida");
     m *= df;
   }
-  m = Math.min(3.5, m);
   if (s.cov != null) {
     const c = Math.max(0.8, Math.min(1.35, 1 + (50 - s.cov) / 130));
     if (c >= 1.08) why.push(`só ${s.cov}% do conteúdo visto`);
@@ -782,14 +843,14 @@ function planFactor(s) {
   }
   if (s.pw != null && s.pw !== 1) {
     m *= [0.85, 1, 1.25, 1.5][s.pw];
-    if (s.pw > 1) why.push("pesa mais na prova");
-    else why.push("pesa menos na prova");
+    why.push(s.pw > 1 ? "pesa mais na prova" : "pesa menos na prova");
   }
+  m = Math.max(0.6, Math.min(2.5, m));
   return {
     ...f,
-    w: f.w * m,
+    w: iW * pW * dW * u * m,
     why: why.join(" · "),
-    floor: Math.max(lateMin, pendMin),
+    floor: 0,
     urgent,
   };
 }
