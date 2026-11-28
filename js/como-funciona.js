@@ -103,7 +103,8 @@
         "🏅 Ligas semanais",
         U([
           "18 ligas, de Ferro a Imortal, fechadas toda semana de segunda a sábado (domingo não conta).",
-          "Cada liga tem uma meta de horas: bater a da liga de cima faz subir, ficar abaixo da sua faz cair uma liga. Só conta estudo planejado.",
+          "Cada liga tem 30 participantes (você, bots, rivais e fantasmas do seu histórico). No fechamento: os 10 primeiros sobem, os 10 do meio permanecem e os 10 últimos caem.",
+          "Subir dá Elos e lazer (com bônus de Elos por promoções seguidas); cair tira Elos e lazer, e o saldo de Elos pode ficar negativo. Só conta estudo planejado.",
           "A liga inicial vem da média das últimas 4 semanas, e a primeira semana não rebaixa.",
         ]),
       ) +

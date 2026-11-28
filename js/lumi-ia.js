@@ -1381,13 +1381,16 @@
       const g = window.__liga,
         c = g.cfg();
       if (c.lv) {
-        const h = g.hrs(fmt(monday(now())));
+        const h = g.hrs(fmt(monday(now()))),
+          i = g.info ? g.info() : null;
         o.liga = {
           nome: g.LG[c.lv - 1][0],
           nivel: c.lv,
           horas_nesta_semana_seg_a_sab: hh(h * 60),
-          meta_para_permanecer: g.meta(c.lv) + "h",
-          meta_para_subir: c.lv < g.LG.length ? g.meta(c.lv + 1) + "h" : null,
+          posicao: i ? i.pos + 1 + " de " + i.n : null,
+          zona: i ? i.zone : null,
+          sequencia_de_promocoes: c.stk || 0,
+          regra: "os 10 primeiros sobem, os 10 do meio permanecem, os 10 últimos caem",
         };
       }
     });

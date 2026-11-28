@@ -1486,8 +1486,10 @@ function stkWipe(d, sk) {
         br(d) +
         " terminou abaixo de −10h)",
     });
-  if (e.g - e.s > 0) stkCfg().elw[d] = e.g - e.s;
-  e.s = e.g;
+  if (e.g - e.s > 0) {
+    stkCfg().elw[d] = e.g - e.s;
+    e.s = e.g;   /* Elos negativos (dívida da liga) não são apagados pelo reset */
+  }
   toast(
     "💥 " +
       br(d) +
