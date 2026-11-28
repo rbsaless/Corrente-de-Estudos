@@ -20,10 +20,11 @@ const subj=m=>m.sid&&S.subjects.find(x=>x.id===m.sid);
 /* Matéria da faculdade que NÃO está cursando (nem foco) some do app inteiro, como se estivesse arquivada.
    O arquivamento real fica guardado em __a e continua sendo salvo em "arch". */
 function fOff(s){const f=S.faculdade;if(!f||!Array.isArray(f.mats))return false;const m=f.mats.find(x=>x.sid===s.id);return !!m&&!m.cur&&!m.foco}
-function hookArch(){if(!S||!Array.isArray(S.subjects))return;S.subjects.forEach(s=>{if(Object.prototype.hasOwnProperty.call(s,'__a'))return;const raw=!!s.arch;delete s.arch;
+function hookArch(){if(!S||!Array.isArray(S.subjects))return;S.subjects.forEach(s=>{if(Object.prototype.hasOwnProperty.call(s,'__a'))return;const manual=Object.prototype.hasOwnProperty.call(s,'arch'),raw=!!s.arch;delete s.arch;
  Object.defineProperty(s,'__a',{value:raw,writable:true,enumerable:false,configurable:true});
- Object.defineProperty(s,'arch',{get(){return this.__a||fOff(this)},set(v){this.__a=!!v},enumerable:false,configurable:true});
- Object.defineProperty(s,'toJSON',{value(){const o=Object.assign({},this);if(this.__a)o.arch=true;return o},enumerable:false,configurable:true})})}
+ Object.defineProperty(s,'__m',{value:manual,writable:true,enumerable:false,configurable:true});
+ Object.defineProperty(s,'arch',{get(){return this.__m?this.__a:(this.__a||fOff(this))},set(v){this.__a=!!v;this.__m=true},enumerable:false,configurable:true});
+ Object.defineProperty(s,'toJSON',{value(){const o=Object.assign({},this);if(this.__m)o.arch=this.__a;else delete o.arch;return o},enumerable:false,configurable:true})})}
 try{hookArch()}catch(e){console.error('Faculdade:',e)}
 
 /* ---------- notas ---------- */
