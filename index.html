@@ -307,8 +307,8 @@ html[data-layout="original"] .tools .sd-g,html[data-layout="original"] .tools .s
   {id:"original",n:"Original",d:"Botões no topo da página inicial",pv:'<i style="left:8%;right:8%;top:14%;height:14%"></i>'},
   {id:"drawer",n:"Gaveta ☰",d:"Menu escondido, abre num botão",pv:'<i style="left:6%;top:10%;width:14%;height:26%"></i>'}
  ];
- var DEF=[{t:"",i:["home"]},{t:"Estudo",i:["rel","feed"]},{t:"Jogo",i:["lazer","ligas","loja","rec","lost"]},{t:"Assistentes",i:["lumi","lumiia"]},{t:"Sistema",i:["config","theme","exp","imp"]}];
- var els={},labels={},nav,state;
+ var DEF=[{t:"",i:["home"]},{t:"Estudo",i:["rel","feed","x:nt-btn","x:fac-btn"]},{t:"Jogo",i:["lazer","ligas","loja","rec","lost","x:aw-btn"]},{t:"Assistentes",i:["lumi","lumiia"]},{t:"Sistema",i:["config","x:aj-btn","theme","exp","x:gd-btn","imp"]}];
+ var els={},labels={},nav,state,late={};
  function clone(o){return JSON.parse(JSON.stringify(o))}
  function cur(){return root.getAttribute("data-layout")||"sidebar"}
  function place(){if(!nav)return;var hd=document.querySelector("#home header"),sd=document.getElementById("side");
@@ -316,10 +316,10 @@ html[data-layout="original"] .tools .sd-g,html[data-layout="original"] .tools .s
  function apply(id){root.setAttribute("data-layout",id);place();root.classList.remove("sd-open");try{localStorage.setItem(KEY,id)}catch(e){}
   document.querySelectorAll("#lay-cfg .lay-opt").forEach(function(b){b.classList.toggle("on",b.dataset.l===id)})}
  function load(){var s=null;try{s=JSON.parse(localStorage.getItem(MK))}catch(e){}
-  if(!Array.isArray(s))return clone(DEF);
-  var seen={};s=s.filter(function(g){return g&&Array.isArray(g.i)}).map(function(g){return{t:String(g.t||""),i:g.i.filter(function(k){if(!els[k]||seen[k])return false;seen[k]=1;return true})}});
-  var miss=Object.keys(els).filter(function(k){return!seen[k]});
-  if(miss.length){if(!s.length)s.push({t:"Outros",i:[]});s[s.length-1].i=s[s.length-1].i.concat(miss)}
+  if(!Array.isArray(s))s=clone(DEF);
+  var seen={};s=s.filter(function(g){return g&&Array.isArray(g.i)}).map(function(g){return{t:String(g.t||""),i:g.i.filter(function(k){if(!els[k]){late[k]=String(g.t||"");return false}if(seen[k])return false;seen[k]=1;return true})}});
+  var miss=Object.keys(els).filter(function(k){return!seen[k]}),dh={};DEF.forEach(function(g){g.i.forEach(function(k){dh[k]=g.t})});
+  if(miss.length){if(!s.length)s.push({t:"Outros",i:[]});miss.forEach(function(k){var g=s.filter(function(x){return x.t===dh[k]})[0]||s[s.length-1];g.i.push(k)})}
   return s.length?s:clone(DEF)}
  function save(){try{localStorage.setItem(MK,JSON.stringify(state))}catch(e){}}
  function build(){
@@ -405,11 +405,12 @@ html[data-layout="original"] .tools .sd-g,html[data-layout="original"] .tools .s
  }
  function init(){
   nav=document.querySelector("#side .tools");
+  var ib=nav.insertBefore;nav.insertBefore=function(n,r){return r&&r.parentNode&&r.parentNode!==nav?r.parentNode.insertBefore(n,r):ib.call(nav,n,r)};
   [].forEach.call(nav.querySelectorAll("[data-k]"),function(b){els[b.dataset.k]=b;labels[b.dataset.k]=b.textContent.replace(/\s+/g," ").trim()||b.dataset.k});
   labels.home="🏠 Início";
   function reg(){var n=0;[].forEach.call(nav.querySelectorAll("button:not([data-k]),a.btn:not([data-k])"),function(b){
    var t=b.textContent.replace(/\s+/g," ").trim(),k="x:"+(b.id||b.dataset.p||t.toLowerCase().replace(/[^a-z0-9]+/g,"-")||"item");while(els[k])k+="_";
-   b.dataset.k=k;els[k]=b;labels[k]=t||k;n++;if(state){(state[state.length-1]||(state.push({t:"Outros",i:[]}),state[state.length-1])).i.push(k)}});return n}
+   b.dataset.k=k;els[k]=b;labels[k]=t||k;n++;if(state){var gt=late[k],tg=gt===undefined?null:state.filter(function(x){return x.t===gt})[0];(tg||state[state.length-1]||(state.push({t:"Outros",i:[]}),state[state.length-1])).i.push(k)}});return n}
   reg();
   state=load();build();buildEd();place();
   new MutationObserver(function(){if(reg()){save();build()}}).observe(nav,{childList:true,subtree:true});
