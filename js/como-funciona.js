@@ -71,7 +71,7 @@
           U([
             "<b>Degrau 1</b> (até −1h): só aviso.",
             "<b>Degrau 2</b> (até −3h): o lazer ganho rende metade.",
-            "<b>Degrau 3</b> (até −6h): desafio do dia e marcos de desafio ficam bloqueados.",
+            "<b>Degrau 3</b> (até −6h): os marcos de 50% dos desafios ficam bloqueados (você ainda pode iniciar qualquer desafio, para sair do vermelho).",
             "<b>Degrau 4</b> (até −10h): o XP ganho cai pela metade.",
             "<b>Degrau 5</b> (abaixo de −10h): a streak zera ao fim do dia.",
           ]) +
@@ -92,12 +92,18 @@
       ) +
       D(
         "⛓️ Desafios, contratos e Tudo ou Nada",
-        U([
-          "<b>Desafio de sobrevivência</b> (1 a 30 dias, um por vez): níveis Leve, Forte e Extremo, com metas por dia, total, foco 4–5 ★ ou constância. Bater dá prêmio em lazer, XP e Elos; falhar (ou cancelar) gera dívida de lazer e, nos mais fortes, Modo Castigo e perda de XP. Aos 50% você já recebe 10% do prêmio.",
-          "<b>Desafio do dia:</b> meta de 1 dia baseada na sua média dos últimos 7 dias. Sem punição.",
-          "<b>Contratos de foco:</b> meta de horas na semana com recompensa (lazer ou XP) e punição (dívida de lazer).",
-          "<b>Tudo ou Nada:</b> no cronômetro, cumprir 80% do tempo planejado dá um prêmio; parar antes custa lazer (padrão 30 min).",
-        ]),
+        P(
+          "<b>Regra das vagas:</b> você pode ter no máximo <b>2 desafios ao mesmo tempo</b>, <b>1 rápido e 1 longo</b>. O desafio do dia e os contratos rodam à parte. O prêmio principal de tudo é <b>Elos 🪙</b>, com XP extra.",
+        ) +
+          U([
+            "<b>Desafios rápidos de foco</b> (valem até meia-noite, sem punição, podem ser repetidos várias vezes ao dia): uma sessão seguida com foco alto (ex.: 1h com foco 5★ = 10 Elos + XP), várias sessões, matérias diferentes, total de minutos focados. Limite de 150 Elos por dia em rápidos. Só contam sessões do cronômetro com nota de foco, em matéria planejada, iniciadas depois de aceitar.",
+            "<b>Desafios longos de foco</b> (3 a 7 dias, sem punição): constância de foco, sequência de dias com 5★, tour de matérias, semana profunda e outros. Ocupam a vaga longa, a mesma do desafio de sobrevivência.",
+            "<b>Criar o seu:</b> você escolhe o tipo, o foco mínimo, a quantidade e o prazo, e o app calcula o prêmio em Elos e XP pelo esforço pedido.",
+            "<b>Desafio de sobrevivência</b> (1 a 30 dias, um por vez): níveis Leve, Forte e Extremo, com metas por dia, total, foco 4–5 ★ ou constância, e modelos prontos para preencher o formulário. Bater dá Elos, lazer e XP; falhar (ou cancelar) gera dívida de lazer e, nos mais fortes, Modo Castigo e perda de XP. Aos 50% você já recebe 10% do prêmio.",
+            "<b>Desafio do dia:</b> meta de 1 dia baseada na sua média dos últimos 7 dias, com prêmio em Elos, XP e lazer. Sem punição.",
+            "<b>Contratos de foco:</b> meta de horas na semana (horas planejadas, horas com foco 4★ ou mais, ou horas numa matéria), com modelos prontos. O prêmio automático é em Elos + XP; lazer continua disponível. A punição é opcional (dívida de lazer).",
+            "<b>Tudo ou Nada:</b> no cronômetro, cumprir 80% do tempo planejado dá um prêmio; parar antes custa lazer (padrão 30 min).",
+          ]),
       ) +
       D(
         "🏅 Ligas semanais",

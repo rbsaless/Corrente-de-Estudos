@@ -18,20 +18,112 @@ function cfCfg() {
   c.hist = Array.isArray(c.hist) ? c.hist : [];
   return c;
 }
+
+/* ----- tipos de contrato, prêmio automático em Elos e modelos ----- */
+const CF_KIND = {
+  h: "Horas planejadas",
+  f: "Horas com foco 4★ ou mais",
+  s: "Horas em uma matéria",
+};
+const CF_RATE = {
+  h: 3,
+  f: 4.5,
+  s: 3.5,
+}; /* Elos por hora de meta (antes do fator de esforço) */
+const CF_TPL = [
+  ["🌱 Semana Leve", "h", 12, "30d"],
+  ["📚 Semana Firme", "h", 20, "30d"],
+  ["🔥 Semana Pesada", "h", 30, "60d"],
+  ["🎯 Semana de Foco", "f", 10, "30d"],
+  ["🧠 Foco Profundo", "f", 18, "60d"],
+  ["📖 Semana na Matéria", "s", 8, "30d"],
+];
+/* O prêmio cresce mais que proporcionalmente: metas leves rendem pouco, metas pesadas valem a pena.
+   fator = horas / 20 (8h = 0,4 · 20h = 1 · 40h = 2). Máximo de 150 Elos. */
+function cfPrize(kind, h) {
+  const f = h / 20;
+  return {
+    el: Math.max(1, Math.min(150, Math.round(h * (CF_RATE[kind] || 3) * f))),
+    xp: Math.round((h * 12 * f) / 5) * 5,
+  };
+}
+function cfProg(k) {
+  const kd = k.kind || "h",
+    inW = (d) => d >= k.start && d <= k.end;
+  if (kd === "f")
+    return Math.round(
+      (S.log || []).reduce((a, x) => {
+        if (!inW(x.d) || !(x.f >= 4) || x.u) return a;
+        const sb = S.subjects.find((y) => y.id === x.sid);
+        if (sb && typeof impAt === "function" && impAt(sb, x.d) === 0) return a;
+        return a + (x.m || 0);
+      }, 0),
+    );
+  const list =
+    kd === "s" ? S.subjects.filter((y) => y.id === k.sid) : S.subjects;
+  return list.reduce(
+    (a, s) =>
+      a +
+      Object.entries(s.days)
+        .filter(([d]) => inW(d))
+        .reduce((x, [, m]) => x + m, 0),
+    0,
+  );
+}
+function cfKindTxt(k) {
+  const kd = k.kind || "h",
+    sb = kd === "s" && S.subjects.find((y) => y.id === k.sid);
+  return CF_KIND[kd] + (sb ? ": " + esc(sb.name) : "");
+}
+function cfPrizeTxt(k) {
+  const a = [];
+  if (k.rewardEl > 0) a.push(`+${k.rewardEl} Elos 🪙`);
+  if (k.rewardXp > 0) a.push(`+${k.rewardXp} XP`);
+  if (k.rewardMin > 0) a.push(`+${k.rewardMin} min de lazer`);
+  return a.join(" + ") || "—";
+}
+function cfSync() {
+  const kEl = $("#cf-k");
+  if (!kEl) return;
+  const kd = kEl.value,
+    sl = $("#cf-sl"),
+    pv = $("#cf-pv"),
+    h = parseInt($("#cf-h").value) || 0;
+  if (sl) sl.style.display = kd === "s" ? "" : "none";
+  if (pv) {
+    const rw = ($("#cf-rw") || {}).value;
+    if (rw === "auto" && h > 0) {
+      const p = cfPrize(kd, h);
+      pv.innerHTML = `<div class="chinfo good">🏆 <b>Prêmio automático:</b> +${p.el} Elos 🪙 + ${p.xp} XP</div>`;
+    } else pv.innerHTML = "";
+  }
+}
+document.addEventListener("input", (e) => {
+  if (e.target && e.target.id && e.target.id.startsWith("cf-")) cfSync();
+});
+document.addEventListener("change", (e) => {
+  if (e.target && e.target.id && e.target.id.startsWith("cf-")) cfSync();
+});
+document.addEventListener("click", (e) => {
+  const b = e.target.closest('[data-cf="tpl"]');
+  if (!b) return;
+  const t = CF_TPL[+b.dataset.i];
+  if (!t) return;
+  $("#cf-n").value = t[0];
+  $("#cf-h").value = t[2];
+  $("#cf-k").value = t[1];
+  $("#cf-pn").value = t[3];
+  if ($("#cf-rw")) $("#cf-rw").value = "auto";
+  cfSync();
+  toast("Modelo aplicado. Confira e toque em “Firmar Contrato”.");
+});
 function cfEval() {
   const c = cfCfg(),
     t = fmt(now());
   let ch = false;
   c.contracts.forEach((k) => {
     if (k.status !== "active") return;
-    const min = S.subjects.reduce(
-      (a, s) =>
-        a +
-        Object.entries(s.days)
-          .filter(([d]) => d >= k.start && d <= k.end)
-          .reduce((x, [, m]) => x + m, 0),
-      0,
-    );
+    const min = cfProg(k);
     k.currentMin = min;
     if (min >= k.targetMin) {
       k.status = "win";
@@ -45,6 +137,7 @@ function cfEval() {
           note: `Prêmio do Contrato: ${k.name}`,
         });
       if (k.rewardXp > 0) (S.ch = chCfg()).adj.push({ d: t, v: k.rewardXp });
+      if (k.rewardEl > 0) elosAdd(k.rewardEl);
       c.hist.push({
         id: k.id,
         name: k.name,
@@ -53,7 +146,9 @@ function cfEval() {
         res: "win",
         closedAt: t,
       });
-      toast(`🏆 Contrato de Foco "${k.name}" cumprido com sucesso!`);
+      toast(
+        `🏆 Contrato de Foco "${k.name}" cumprido! Prêmio: ${cfPrizeTxt(k)}`,
+      );
     } else if (t > k.end) {
       k.status = "fail";
       ch = true;
@@ -93,14 +188,7 @@ function cfBanner() {
   if (active.length) {
     html += `<div class="pn" style="border-left:6px solid var(--flame)"><div class="dpt"><h3>📜 Contratos de Foco Ativos (${active.length})</h3><button class="btn" data-a="nav" data-p="contratos">Gerenciar contratos</button></div>`;
     active.forEach((k) => {
-      const min = S.subjects.reduce(
-        (a, s) =>
-          a +
-          Object.entries(s.days)
-            .filter(([d]) => d >= k.start && d <= k.end)
-            .reduce((x, [, m]) => x + m, 0),
-        0,
-      );
+      const min = cfProg(k);
       const pct = Math.min(100, Math.floor((min / k.targetMin) * 100));
       html += `<div style="margin-top:8px"><div class="row"><b>${esc(k.name)}</b><span>${hh(min)} / ${hh(k.targetMin)} (${pct}%)</span></div><div class="goal" style="margin-top:4px"><div class="bar"><div style="width:${pct}%;height:100%;background:var(--flame);border-radius:6px"></div></div></div></div>`;
     });
@@ -118,8 +206,15 @@ function renderContratos() {
     mStart = fmt(m);
   const active = c.contracts.filter((k) => k.status === "active");
   const form = `<div class="mgs"><h2>📜 Novo Contrato de Foco Semanal</h2><p class="sub" style="margin-top:0">Firme um compromisso formal para esta semana (${br(mStart)} a ${br(mEnd)}). Bater a meta libera prêmios; falhar aplica punições.</p>
+ <div style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px">${CF_TPL.map((t, i) => `<button type="button" class="btn" data-cf="tpl" data-i="${i}">${t[0]} · ${t[2]}h</button>`).join("")}</div>
  <div class="mgf"><div class="mgr"><label style="flex:1 1 220px">Nome do Contrato<input type="text" id="cf-n" maxlength="80" placeholder="Ex.: Contrato do Foco Total (12h na semana)" style="background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 10px;color:var(--ink)"></label><label>Meta de Estudo (horas)<input type="number" id="cf-h" min="1" max="100" value="10" style="width:90px"></label></div>
- <div class="mgr"><label>Recompensa ao Cumprir<select id="cf-rw"><option value="60l">+60 min de Lazer</option><option value="120l">+120 min de Lazer</option><option value="300xp">+300 XP na Sequência</option><option value="600xp">+600 XP na Sequência</option></select></label><label>Punição em caso de Falha<select id="cf-pn"><option value="30d">Dívida de 30 min de Lazer</option><option value="60d">Dívida de 60 min de Lazer</option><option value="90d">Dívida de 90 min de Lazer</option></select></label></div>
+ <div class="mgr"><label>Tipo de meta<select id="cf-k">${Object.entries(CF_KIND)
+   .map(([k, n]) => `<option value="${k}">${n}</option>`)
+   .join(
+     "",
+   )}</select></label><label id="cf-sl" style="display:none">Matéria<select id="cf-s">${S.subjects.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select></label></div>
+ <div class="mgr"><label>Recompensa ao Cumprir<select id="cf-rw"><option value="auto" selected>+ Elos e XP (automático, recomendado)</option><option value="60l">+60 min de Lazer</option><option value="120l">+120 min de Lazer</option><option value="300xp">+300 XP na Sequência</option><option value="600xp">+600 XP na Sequência</option></select></label><label>Punição em caso de Falha<select id="cf-pn"><option value="30d">Dívida de 30 min de Lazer</option><option value="60d">Dívida de 60 min de Lazer</option><option value="90d">Dívida de 90 min de Lazer</option><option value="0">Nenhuma punição</option></select></label></div>
+ <div id="cf-pv"></div>
  <button class="btn main" data-cf="add">Firmar Contrato</button></div></div>`;
   const tonSec = `<div class="mgs"><h2>⚡ Modo Tudo ou Nada no Cronômetro</h2><p class="sub" style="margin-top:0">Exige que você cumpra pelo menos 80% da duração planejada em cada sessão do cronômetro. Se interromper antes, perde créditos de lazer.</p>
  <div class="mgf"><div class="mgr"><label class="lzck"><input type="checkbox" id="cf-ton" ${c.allOrNothing ? "checked" : ""}> Ativar Modo Tudo ou Nada globalmente no cronômetro</label><label>Penalidade por interrupção (min de lazer)<input type="number" id="cf-pen" min="5" max="120" step="5" value="${c.tonPen}" style="width:90px"></label><label>Prêmio por cumprir (% do tempo focado em lazer)<input type="number" id="cf-rew" min="0" max="200" step="5" value="${c.tonRew}" style="width:90px"></label></div>
@@ -127,16 +222,9 @@ function renderContratos() {
   const activeCards = active.length
     ? active
         .map((k) => {
-          const min = S.subjects.reduce(
-            (a, s) =>
-              a +
-              Object.entries(s.days)
-                .filter(([d]) => d >= k.start && d <= k.end)
-                .reduce((x, [, m]) => x + m, 0),
-            0,
-          );
+          const min = cfProg(k);
           const pct = Math.min(100, Math.floor((min / k.targetMin) * 100));
-          return `<div class="cfc"><div class="cfh"><div class="cft">${esc(k.name)}<small>Período: ${br(k.start)} a ${br(k.end)} · Meta: ${hh(k.targetMin)}</small></div><button class="ghost danger" data-cf="cancel" data-id="${k.id}">Cancelar</button></div>
+          return `<div class="cfc"><div class="cfh"><div class="cft">${esc(k.name)}<small>Período: ${br(k.start)} a ${br(k.end)} · Meta: ${hh(k.targetMin)} · ${cfKindTxt(k)} · 🏆 ${cfPrizeTxt(k)}</small></div><button class="ghost danger" data-cf="cancel" data-id="${k.id}">Cancelar</button></div>
   <div class="mgb" style="display:flex;align-items:center;gap:10px;margin-top:10px"><div class="bar" style="flex:1;height:12px;background:var(--track);border-radius:8px;overflow:hidden"><div style="width:${pct}%;height:100%;background:var(--flame);border-radius:8px"></div></div><span style="font-weight:800">${pct}%</span></div>
   <p class="sub" style="margin:8px 0 0">Progresso atual: <b>${hh(min)}</b> de ${hh(k.targetMin)}. ${min >= k.targetMin ? "🎉 Meta batida!" : `Faltam ${hh(k.targetMin - min)}.`}</p></div>`;
         })
@@ -155,6 +243,7 @@ function renderContratos() {
       .join("") || '<p class="sub">Nenhum contrato encerrado ainda.</p>';
   const histSec = `<div class="mgs"><h2>Histórico de Contratos</h2>${histList}</div>`;
   el.innerHTML = form + tonSec + activeSec + histSec;
+  cfSync();
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-cf]");
@@ -177,8 +266,19 @@ document.addEventListener("click", (e) => {
       pn = $("#cf-pn").value;
     let rewardMin = 0,
       rewardXp = 0,
+      rewardEl = 0,
       penaltyMin = 0;
-    if (rw === "60l") rewardMin = 60;
+    const kind = ($("#cf-k") || {}).value || "h",
+      sid = kind === "s" ? ($("#cf-s") || {}).value || "" : "";
+    if (kind === "s" && !S.subjects.some((x) => x.id === sid)) {
+      toast("Escolha a matéria do contrato.");
+      return;
+    }
+    if (rw === "auto") {
+      const pz = cfPrize(kind, h);
+      rewardEl = pz.el;
+      rewardXp = pz.xp;
+    } else if (rw === "60l") rewardMin = 60;
     else if (rw === "120l") rewardMin = 120;
     else if (rw === "300xp") rewardXp = 300;
     else if (rw === "600xp") rewardXp = 600;
@@ -194,6 +294,9 @@ document.addEventListener("click", (e) => {
       targetMin: h * 60,
       rewardMin,
       rewardXp,
+      rewardEl,
+      kind,
+      sid,
       penaltyMin,
       start,
       end,
