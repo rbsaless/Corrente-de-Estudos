@@ -468,9 +468,9 @@ const RPG = [
       "plan",
       "🗓️ Planejar",
       [
+        ["pl360", "🗺️ Plano"],
         ["planner", "🧭 Planejador"],
         ["tarefas", "✅ Tarefas"],
-        ["plano", "🗓️ Plano semanal"],
         ["cal", "📅 Calendário"],
         ["planej", "🗂️ Matérias"],
       ],
@@ -1752,6 +1752,7 @@ setInterval(() => {
   } catch (x) {}
 }, 6e4);
 function renderRep() {
+  if (rTab === "plano") rTab = "pl360";
   const el = $("#rp");
   if (!el || curPage !== "relatorio") return;
   const tabs = rpTabs();
@@ -1786,6 +1787,10 @@ function renderRep() {
   }
   if (rTab === "tarefas") {
     el.innerHTML = tabs + tkHtml();
+    return;
+  }
+  if (rTab === "pl360") {
+    el.innerHTML = tabs + plHtml();
     return;
   }
   if (rTab === "planner") {
@@ -2195,17 +2200,6 @@ function planBuild(off) {
       }
       return n;
     };
-    /* a) travas manuais (0 = não estudar a matéria naquele dia) */
-    days.forEach((d) => {
-      const L = (S.planLock && S.planLock[keys[d]]) || {};
-      Object.keys(L).forEach((id) => {
-        const k = ix[id];
-        if (k == null || subj[k].out) return;
-        const u = Math.round(L[id] / 15);
-        if (u > 0) put(k, d, u, lg);
-        else banned[k].add(d);
-      });
-    });
     /* b) tarefas: blocos fixos no dia delas (prioridade alta primeiro); se não couber, vão para os dias vizinhos */
     plTasks(keys, i, off)
       .filter((o) => ix[o.s.id] != null)
@@ -2307,7 +2301,23 @@ function planBuild(off) {
       }
       short += left;
     });
+    /* travas manuais: minutos exatos por matéria/dia; somam ou subtraem do total da semana */
+    const delta = { t: 0, s: subj.map(() => 0) };
+    days.forEach((d) => {
+      const L = (S.planLock && S.planLock[keys[d]]) || {};
+      Object.keys(L).forEach((id) => {
+        const k = ix[id];
+        if (k == null) return;
+        const mm = L[id],
+          auto = grid[k][d] * 15;
+        grid[k][d] = mm / 15;
+        lg[k][d] = mm > 0 ? 1 : 0;
+        delta.t += mm - auto;
+        delta.s[k] += mm - auto;
+      });
+    });
     return (memo[i] = {
+      delta,
       grid,
       tg,
       lg,
@@ -2322,7 +2332,7 @@ function planBuild(off) {
     return subj
       .map((o, k) => ({
         s: o.s,
-        m: q.grid[k][d] * 15,
+        m: Math.round(q.grid[k][d] * 15),
         tk: q.tg[k][d] * 15,
         lk: q.lg[k][d] > 0,
       }))
@@ -2364,6 +2374,7 @@ function planBuild(off) {
   const q0 = dist(ti);
   subj.forEach((o, k) => {
     const g = q0.grid[k];
+    o.m = Math.max(0, o.m + q0.delta.s[k]);
     o.days = g.map((u, d) => (u > 0 ? d : -1)).filter((d) => d >= 0);
     o.done =
       off === 0
@@ -2379,10 +2390,10 @@ function planBuild(off) {
     mon,
     off,
     ti,
-    Teff,
+    Teff: Math.max(0, Teff + q0.delta.t),
     up,
     doneNow,
-    remWeek: Math.max(0, Teff - doneNow),
+    remWeek: Math.max(0, Teff + q0.delta.t - doneNow),
     short: q0.short * 15,
   };
 }
@@ -2415,26 +2426,7 @@ const plAt = (c, k) =>
   ` role="button" tabindex="0" data-a="pllock" data-sid="${c.s.id}" data-k="${k}" data-m="${c.m}" title="Toque para fixar ou mudar o tempo desta matéria neste dia"`;
 const plTag = (c) => (c.tk ? " 📌" : "") + (c.lk ? " 🔒" : "");
 function plLock(k, sid, cur) {
-  const s = S.subjects.find((x) => x.id === sid);
-  if (!s) return;
-  const v = prompt(
-    `Quanto tempo de ${s.name} em ${bd(k).slice(0, 5)}? (minutos; 0 = não estudar nesse dia; vazio = voltar ao automático)`,
-    cur ? String(cur) : "60",
-  );
-  if (v === null) return;
-  S.planLock = S.planLock || {};
-  const L = (S.planLock[k] = S.planLock[k] || {});
-  if (v.trim() === "") delete L[sid];
-  else {
-    const x = parseFloat(v.replace(",", "."));
-    if (isNaN(x)) return;
-    L[sid] = Math.max(0, Math.min(720, Math.round(x / 15) * 15));
-  }
-  if (!Object.keys(L).length) delete S.planLock[k];
-  const old = fmt(addD(now(), -60));
-  Object.keys(S.planLock).forEach((d) => d < old && delete S.planLock[d]);
-  save();
-  render();
+  plMenu(k, sid, cur);
 }
 function planHtml() {
   const P = planBuild(pOff),
@@ -2556,8 +2548,8 @@ document.addEventListener("click", (e) => {
     if (D.k < t) return;
     D.plan.forEach((c) => {
       let m = (D.k === t ? c.m - (c.s.days[t] || 0) : c.m) - (c.tk || 0);
-      m = Math.floor(m / 15) * 15;
-      if (m < 15) return;
+      m = Math.floor(m);
+      if (m < 5) return;
       const nm = "Estudar " + c.s.name,
         T = (c.s.topics = c.s.topics || []);
       if (T.some((x) => x.name === nm && x.date === D.k)) return;
