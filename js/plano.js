@@ -156,38 +156,52 @@ function plPick() {
     return `<div style="border-top:1px solid var(--line);padding:10px 0;${on ? "" : "opacity:.6"}">
  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
   <button class="tq${on ? " on" : ""}" data-a="plxsel" data-sid="${x.id}" aria-pressed="${on}" style="border-color:${x.color};flex:1 1 150px;text-align:left">${on ? "✓ " : "＋ "}${esc(x.name)}</button>
-  <label style="display:flex;align-items:center;gap:4px;font-size:.8rem;color:var(--muted)">Tempo/semana <input type="text" inputmode="numeric" maxlength="5" value="${q}" placeholder="--:--" data-plxq="${x.id}" style="width:78px;text-align:center;font-variant-numeric:tabular-nums" aria-label="Tempo por semana de ${esc(x.name)} (HH:MM)"></label>
+  <label style="display:flex;align-items:center;gap:4px;font-size:.8rem;color:var(--muted)">Tempo/semana <input type="text" inputmode="text" maxlength="6" autocomplete="off" value="${q}" placeholder="--:--" data-plxq="${x.id}" style="width:78px;text-align:center;font-variant-numeric:tabular-nums" aria-label="Tempo por semana de ${esc(x.name)} (HH:MM)"></label><button class="btn" data-a="plxqok" data-sid="${x.id}" style="padding:4px 10px">OK</button>
  </div>
  <div class="tq-r" style="margin-top:8px;align-items:center"><span style="font-size:.78rem;color:var(--muted)">Dias:</span>${DIAS.map((d, n) => `<button class="tq${pd.includes(n) ? " on" : ""}" data-a="plxwd" data-sid="${x.id}" data-d="${n}" aria-pressed="${pd.includes(n)}" style="${btn}">${d}</button>`).join("")}${pd.length ? "" : '<span style="font-size:.75rem;color:var(--muted)">qualquer dia</span>'}</div>
  ${on && mm[x.id] ? `<div style="font-size:.78rem;color:var(--muted);margin-top:6px">Sugerido na semana: <b style="color:var(--ink)">${hh(mm[x.id])}</b></div>` : ""}</div>`;
   }).join("");
-  return `<div class="mgs"><h2 style="text-transform:none">📚 Matérias da ${pOff ? "próxima semana" : "semana"}</h2><p class="sub" style="margin:0 0 8px">Marque as matérias que quer estudar, defina as horas por semana e os dias em que pretende estudar cada uma (sem dias marcados = qualquer dia). O plano sugerido é montado com isso, mais as tarefas pendentes, que sempre entram. Horas e dias valem para todas as semanas até você mudar.</p>
+  return `<div class="mgs"><h2 style="text-transform:none">📚 Matérias da ${pOff ? "próxima semana" : "semana"}</h2><p class="sub" style="margin:0 0 8px">Marque as matérias que quer estudar, defina o tempo por semana (digite como 1:30, 0:05 ou 130 e toque em OK ou Enter) e os dias em que pretende estudar cada uma (sem dias marcados = qualquer dia). O plano sugerido é montado com isso, mais as tarefas pendentes, que sempre entram. Horas e dias valem para todas as semanas até você mudar.</p>
  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"><button class="btn" data-a="plxselall">Marcar todas</button><button class="btn" data-a="plxselnone">Limpar</button><button class="btn" data-a="plxselauto" title="Volta ao automático">↺ Automático</button></div>
  ${rows || '<span class="sub">Adicione matérias na aba Matérias.</span>'}</div>`;
 }
-document.addEventListener("input", (e) => {
-  const t = e.target;
-  if (!t.dataset || t.dataset.plxq == null) return;
-  const d = t.value.replace(/\D/g, "").slice(-4);
-  t.value = d ? d.padStart(4, "0").replace(/^(\d\d)(\d\d)$/, "$1:$2") : "";
-});
-document.addEventListener("change", (e) => {
-  const sid = e.target.dataset && e.target.dataset.plxq;
-  if (!sid) return;
+const plFmtT = (m) => p2(Math.floor(m / 60)) + ":" + p2(Math.round(m) % 60);
+function plParseT(v) {
+  v = String(v).trim().toLowerCase();
+  if (!v) return 0;
+  if (/[:h]/.test(v)) {
+    const p = v.split(/[:h]/);
+    return (parseInt(p[0]) || 0) * 60 + (parseInt(p[1]) || 0);
+  }
+  const d = v.replace(/\D/g, "").padStart(4, "0").slice(-4);
+  return parseInt(d.slice(0, 2)) * 60 + parseInt(d.slice(2));
+}
+function plCommitQ(sid, val) {
   const s = S.subjects.find((x) => x.id === sid);
   if (!s) return;
-  const d = e.target.value.replace(/\D/g, "").padStart(4, "0"),
-    m = parseInt(d.slice(0, 2)) * 60 + parseInt(d.slice(2));
+  const m = Math.min(plParseT(val), 99 * 60 + 59);
   if (m > 0) {
     s.pmin = m;
     s.pmax = m;
     plEnsureSel(sid);
+    toast("Tempo semanal salvo: " + p2(Math.floor(m / 60)) + ":" + p2(m % 60));
   } else {
     s.pmin = 0;
     s.pmax = 0;
   }
   save();
   render();
+}
+document.addEventListener("change", (e) => {
+  const sid = e.target.dataset && e.target.dataset.plxq;
+  if (sid) plCommitQ(sid, e.target.value);
+});
+document.addEventListener("keydown", (e) => {
+  const sid = e.target.dataset && e.target.dataset.plxq;
+  if (sid && e.key === "Enter") {
+    e.preventDefault();
+    plCommitQ(sid, e.target.value);
+  }
 });
 /* ----- controle das matérias no Plano semanal ----- */
 let plMS = null;
@@ -210,11 +224,11 @@ function plMenu(k, sid, cur) {
   w.innerHTML = `<div style="background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:16px;width:min(420px,100%);max-height:90vh;overflow:auto" role="dialog" aria-label="Editar matéria no plano">
   <h3 style="margin:0 0 4px;color:${s.color}">● ${esc(s.name)}</h3><p class="sub" style="margin:0 0 12px">${bd(k).slice(0, 5)} · ${cur ? "hoje planejado: " + hh(cur) : "sem tempo planejado"}</p>
   <b style="font-size:.78rem">Neste dia</b>
-  <div style="display:flex;gap:6px;margin:6px 0"><input id="plm-min" type="number" min="0" step="1" value="${cur || 60}" style="flex:1" aria-label="Minutos"><span style="align-self:center">min</span><button class="btn main" data-a="plxmsave">Salvar</button></div>
+  <div style="display:flex;gap:6px;margin:6px 0"><input id="plm-min" type="text" inputmode="text" maxlength="6" autocomplete="off" value="${plFmtT(cur || 60)}" placeholder="--:--" style="flex:1;min-width:0;text-align:center;font-size:1.1rem" aria-label="Tempo neste dia (horas e minutos)"><button class="btn main" data-a="plxmsave">Salvar</button></div><p class="sub" style="margin:0 0 6px;font-size:.75rem">Formato horas:minutos. Ex.: 1:30, 0:10 ou 2:00.</p>
   <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" data-a="plxmzero">🚫 Tirar deste dia</button><button class="btn" data-a="plxmauto">↺ Automático</button></div>
   <b style="font-size:.78rem;display:block;margin-top:14px">Na semana toda</b>
   <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><button class="btn" data-a="plxmweek">🚫 Tirar da semana</button></div>
-  <div style="display:flex;gap:6px;margin:6px 0"><input id="plm-wk" type="number" min="0" step="15" placeholder="min/semana" value="${s.pmin && s.pmin === s.pmax ? s.pmin : ""}" style="flex:1" aria-label="Minutos por semana"><button class="btn" data-a="plxmwk">Fixar tempo semanal</button><button class="btn" data-a="plxmwk0" title="Voltar ao automático">↺</button></div>
+  <div style="display:flex;gap:6px;margin:6px 0"><input id="plm-wk" type="text" inputmode="text" maxlength="6" autocomplete="off" placeholder="--:--" value="${s.pmin && s.pmin === s.pmax ? plFmtT(s.pmin) : ""}" style="flex:1;min-width:0;text-align:center;font-size:1.1rem" aria-label="Tempo por semana (horas e minutos)"><button class="btn" data-a="plxmwk">Fixar na semana</button><button class="btn" data-a="plxmwk0" title="Voltar ao automático">↺</button></div>
   <div style="text-align:right;margin-top:12px"><button class="btn" data-a="plxmx">Fechar</button></div></div>`;
   w.addEventListener("click", (e) => {
     if (e.target === w) plMenuClose();
@@ -235,9 +249,9 @@ document.addEventListener("click", (e) => {
     if (a === "plxmx") return plMenuClose();
     if (!s) return;
     if (a === "plxmsave") {
-      const v = parseFloat($("#plm-min").value);
-      if (isNaN(v)) return toast("Informe os minutos.");
-      plSetLock(k, sid, v);
+      const raw = $("#plm-min").value.trim();
+      if (!raw) return toast("Informe o tempo (ex.: 1:30).");
+      plSetLock(k, sid, plParseT(raw));
     } else if (a === "plxmzero") plSetLock(k, sid, 0);
     else if (a === "plxmauto") plSetLock(k, sid, null);
     else if (a === "plxmweek") {
@@ -245,10 +259,11 @@ document.addEventListener("click", (e) => {
         t = fmt(now());
       if (P) P.days.forEach((D) => D.k >= t && plSetLock(D.k, sid, 0));
     } else if (a === "plxmwk") {
-      const v = Math.round(parseFloat($("#plm-wk").value) / 15) * 15;
-      if (!(v > 0)) return toast("Informe os minutos por semana.");
+      const v = Math.min(plParseT($("#plm-wk").value), 99 * 60 + 59);
+      if (!(v > 0)) return toast("Informe o tempo da semana (ex.: 5:00).");
       s.pmin = v;
       s.pmax = v;
+      plEnsureSel(sid);
     } else if (a === "plxmwk0") {
       s.pmin = 0;
       s.pmax = 0;
@@ -277,6 +292,11 @@ document.addEventListener("click", (e) => {
       .forEach((k) => delete S.planSel[k]);
     save();
     render();
+    return;
+  }
+  if (a === "plxqok") {
+    const inp = document.querySelector('[data-plxq="' + b.dataset.sid + '"]');
+    if (inp) plCommitQ(b.dataset.sid, inp.value);
     return;
   }
   if (a === "plxwd") {

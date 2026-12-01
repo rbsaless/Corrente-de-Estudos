@@ -2314,37 +2314,73 @@ function planBuild(off) {
       }
       short += left;
     });
-    /* tempo semanal fixado (exato): reescala os blocos livres da matéria para somar os minutos pedidos */
+    /* tempo semanal definido em "Matérias da semana": divide o tempo igualmente pelos dias marcados (sem dias marcados: pelos dias mais fortes do histórico). Tarefas com data entram à parte. */
     subj.forEach((o, k) => {
       const E = o.s.pmin > 0 && o.s.pmin === o.s.pmax ? o.s.pmin : 0;
       if (!E || o.out) return;
-      const tk = tg[k].reduce((a, b) => a + b, 0) * 15,
-        want = Math.max(0, E - doneTo(i, o.s) - tk),
-        fr = days.map((d) => Math.max(0, grid[k][d] - tg[k][d])),
-        sum = fr.reduce((a, b) => a + b, 0);
-      if (sum > 0)
-        days.forEach(
-          (d, q) => (grid[k][d] = tg[k][d] + ((fr[q] / sum) * want) / 15),
-        );
-      else if (want > 0) {
-        const ad = o.allow ? days.filter((d) => o.allow.includes(d)) : days;
-        grid[k][(ad.length ? ad : days)[0]] += want / 15;
-      }
+      const want = Math.max(0, E - doneTo(i, o.s)),
+        ad0 = o.allow ? days.filter((d) => o.allow.includes(d)) : days,
+        ad = ad0.length ? ad0 : days,
+        w = (d) => (o.allow ? 1 : hist[d] + 15),
+        sw = ad.reduce((a, d) => a + w(d), 0);
+      days.forEach((d) => (grid[k][d] = tg[k][d]));
+      ad.forEach((d) => (grid[k][d] += (want * w(d)) / sw / 15));
     });
-    /* travas manuais: minutos exatos por matéria/dia; somam ou subtraem do total da semana */
-    const delta = { t: 0, s: subj.map(() => 0) };
+    const delta = { t: 0, s: subj.map(() => 0) },
+      before = subj.map((o, k) =>
+        days.reduce((a, d) => a + grid[k][d] * 15, 0),
+      ),
+      lockedD = subj.map(() => new Set()),
+      diffs = subj.map(() => 0),
+      dayMin = (d) => subj.reduce((a, _, k) => a + grid[k][d] * 15, 0);
     days.forEach((d) => {
       const L = (S.planLock && S.planLock[keys[d]]) || {};
       Object.keys(L).forEach((id) => {
         const k = ix[id];
         if (k == null) return;
-        const mm = L[id],
-          auto = grid[k][d] * 15;
-        grid[k][d] = mm / 15;
-        lg[k][d] = mm > 0 ? 1 : 0;
-        delta.t += mm - auto;
-        delta.s[k] += mm - auto;
+        diffs[k] += grid[k][d] * 15 - L[id];
+        grid[k][d] = L[id] / 15;
+        lg[k][d] = L[id] > 0 ? 1 : 0;
+        lockedD[k].add(d);
       });
+    });
+    /* o que foi tirado de um dia vira bloco nos outros dias da matéria (peso = dias fortes do histórico); o que foi somado sai dos outros dias */
+    subj.forEach((o, k) => {
+      const diff = diffs[k];
+      if (!lockedD[k].size || Math.abs(diff) < 0.5) return;
+      const others = days.filter((d) => !lockedD[k].has(d));
+      if (diff > 0) {
+        let rem = diff;
+        const ad0 = o.allow
+            ? others.filter((d) => o.allow.includes(d))
+            : others,
+          ad = ad0.length ? ad0 : others;
+        for (let it = 0; it < 8 && rem > 0.5; it++) {
+          const act = ad.filter((d) => PL_CAP * 15 - dayMin(d) > 0.5);
+          if (!act.length) break;
+          const wg2 = (d) => (o.allow ? 1 : hist[d] + 15),
+            sw = act.reduce((a, d) => a + wg2(d), 0);
+          let used = 0;
+          act.forEach((d) => {
+            const add = Math.min((rem * wg2(d)) / sw, PL_CAP * 15 - dayMin(d));
+            grid[k][d] += add / 15;
+            used += add;
+          });
+          rem -= used;
+        }
+      } else {
+        const fr = others.map((d) => Math.max(0, grid[k][d] - tg[k][d]) * 15),
+          sum = fr.reduce((a, b) => a + b, 0);
+        if (sum > 0) {
+          const cut = Math.min(-diff, sum);
+          others.forEach((d, q) => (grid[k][d] -= ((fr[q] / sum) * cut) / 15));
+        }
+      }
+    });
+    subj.forEach((o, k) => {
+      const dd = days.reduce((a, d) => a + grid[k][d] * 15, 0) - before[k];
+      delta.s[k] = dd;
+      delta.t += dd;
     });
     return (memo[i] = {
       delta,
@@ -2467,6 +2503,8 @@ function planHtml() {
   const t = fmt(now()),
     ex = exams(),
     cur = P.days[P.ti];
+  const WS = wdStrength(),
+    WA = WS.reduce((x, y) => x + y, 0) / 7;
   const days = P.days
     .map((D, i) => {
       const d = addD(P.mon, i),
@@ -2511,7 +2549,7 @@ function planHtml() {
         D.st === "future" && D.planTot
           ? ` <span style="font-weight:400;color:var(--muted)">· ${hh(D.planTot)}</span>`
           : "";
-      return `<div class="pd${k === t ? " today" : ""}${D.st === "past" ? " past" : ""}"><h4>${DIAS[i]} ${p2(d.getDate())}/${p2(d.getMonth() + 1)}${head}</h4>${sub}${chips || (D.st === "future" ? '<span class="sub" style="font-size:.8rem;margin:0">Descanso</span>' : "")}${D.tl
+      return `<div class="pd${k === t ? " today" : ""}${D.st === "past" ? " past" : ""}"><h4>${DIAS[i]} ${p2(d.getDate())}/${p2(d.getMonth() + 1)}${head}</h4>${WA > 0 ? `<div class="sub" style="font-size:.72rem;margin:0 0 4px" title="Média de estudo neste dia da semana nas últimas 8 semanas. Dias mais fortes recebem mais tempo no plano.">${WS[i] >= WA * 1.25 ? "🔥 dia forte" : WS[i] <= WA * 0.6 ? "💤 dia fraco" : "➖ dia médio"} · média ${hh(WS[i])}</div>` : ""}${sub}${chips || (D.st === "future" ? '<span class="sub" style="font-size:.8rem;margin:0">Descanso</span>' : "")}${D.tl
         .slice(0, 4)
         .map(
           (o) =>
