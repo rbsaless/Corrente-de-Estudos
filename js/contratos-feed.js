@@ -436,6 +436,10 @@ function migrate() {
   S.lz = lzCfg();
   S.mg = Array.isArray(S.mg) ? S.mg : [];
   S.rev = Array.isArray(S.rev) ? S.rev : [];
+  if (!S.rvDef) {
+    S.rvDef = 1;
+    S.subjects.forEach((s) => (s.topics || []).forEach((t) => { t.rv = true; }));
+  }
   S.log = Array.isArray(S.log) ? S.log : [];
   S.rw = Array.isArray(S.rw) ? S.rw : [];
   S.subjects.forEach((s) => {

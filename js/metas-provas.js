@@ -926,8 +926,8 @@ function examsHtml() {
 /* ----- Revisão espaçada (1, 7 e 30 dias) ----- */
 function schedRev(s, x, k) {
   S.rev = (S.rev || []).filter((r) => !(r.tid === x.id && !r.done));
-  if (!x.rv) return;
-  [1, 3, 7, 21].forEach((n) =>
+  if (x.rv === false || x.rv === 0) return;
+  [1, 3, 7, 14, 30].forEach((n) =>
     S.rev.push({
       id:
         "r" +
@@ -985,9 +985,15 @@ document.addEventListener("click", (e) => {
   if (!r) return;
   if (a === "rvdone") {
     r.done = !r.done;
+    let ex = "";
+    if (r.done && !r.paid) {
+      r.paid = 1;
+      const el = Math.min(5, 1 + Math.floor((r.n || 1) / 7));
+      try { elosAdd(el); ex = " +" + el + " Elos"; } catch (e) {}
+    }
     save();
     render();
-    if (r.done) toast("Revisão feita. Boa!");
+    if (r.done) toast("Revisão feita. Boa!" + ex);
   } else if (a === "rvdel") {
     S.rev = S.rev.filter((x) => x !== r);
     save();

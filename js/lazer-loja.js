@@ -859,7 +859,7 @@ function idTick(quiet) {
       save();
       return;
     }
-    a = S.brk.end;
+    if (S.brk.start) { /* pausa não validada: vira ocioso */ } else a = S.brk.end;
   }
   if (d.pass && d.pass > a) {
     if (d.pass > n) {

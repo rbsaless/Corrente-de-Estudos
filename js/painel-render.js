@@ -1107,6 +1107,17 @@ function tStart(sid, tid) {
     unp = !!tpUnp || impU(s || {});
   tpUnp = null;
   const plannedMin = tech ? tech.f : tk ? tk.dur || tk.est || 45 : 45;
+  const B0 = S.brk;
+  if (B0 && B0.start && Date.now() <= B0.end && !unp) {
+    const s0 = S.subjects.find((x) => x.id === B0.sid),
+      bm = Math.round((Date.now() - B0.start) / 6e4);
+    if (s0 && bm > 0) {
+      const k0 = fmt(new Date(B0.start));
+      s0.days[k0] = (s0.days[k0] || 0) + bm;
+      (s0.sessions = s0.sessions || []).push([iso(new Date(B0.start)), iso(new Date()), 0, Date.now()]);
+      toast("☕ Pausa validada: +" + bm + " min contados como estudo.");
+    }
+  }
   S.brk = null;
   S.timer = {
     sid,
@@ -1261,7 +1272,7 @@ function brkHtml() {
   if (!B) return "";
   const r = B.end - Date.now();
   return r > 0
-    ? '☕ Pausa: <span class="tbrk">' + mmss(r) + "</span>"
+    ? '☕ Pausa (conta se voltar ao bloco): <span class="tbrk">' + mmss(r) + "</span>"
     : "✅ Pausa concluída";
 }
 function techTick() {
@@ -1278,13 +1289,14 @@ function techTick() {
         bEnd = endAt + th.b * 6e4;
       S.brk = {
         end: bEnd,
+        start: endAt,
         sid,
         tid,
         tech: th.id,
         notified: bEnd < Date.now() - 6e4,
       };
       notify(
-        `${TECH[th.id].i} Foco concluído (${th.f} min)! Hora da pausa de ${th.b} min.`,
+        `${TECH[th.id].i} Foco concluído (${th.f} min)! Pausa de ${th.b} min: só conta como estudo se você voltar ao próximo bloco; senão vira ociosidade.`,
       );
       tpause(endAt);
       drawTm();
