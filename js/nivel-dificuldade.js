@@ -1,7 +1,7 @@
 /* ===== Dificuldade por nível =====
    Carregar DEPOIS de faculdade.js e ANTES de lumi.js.
    Nível de dificuldade (S.dif.lv) é SEMPRE igual ao nível atual (sobe e cai junto, sem atraso). O piso novo vale a partir de amanhã
-   (histórico por data). Efeitos (por faixa de 5 níveis): mínimo da streak, lazer, ociosidade, preços. */
+   (histórico por data). Efeitos (por faixa de 5 níveis): mínimo da streak, lazer (sobe com o nível: ×1 até ×2), ociosidade, preços. */
 (() => {
   const minF0 = (n) =>
     Math.round(
@@ -20,8 +20,10 @@
   };
   const MUL = () => {
     const t = tt();
-    return { laz: 1 - 0.5 * t, idle: 1 + t, preco: 1 + 1.5 * t };
+    return { laz: 1 + t, idle: 1 + t, preco: 1 + 1.5 * t };
   };
+  window.difMulElos = () =>
+    MUL().laz; /* Elos de estudo sobem com o nível (mesmo fator do lazer) */
   const f1 = (x) => x.toFixed(2).replace(/0$/, "").replace(".", ",");
 
   function floorAt(d) {

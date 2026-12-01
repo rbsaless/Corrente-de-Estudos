@@ -39,7 +39,7 @@ const lzId = () =>
 function lzGain(s, studyMin, src, blk) {
   const z = lzCfg();
   if (!(studyMin > 0)) return null;
-  elosAdd(studyMin / 10);
+  elosAdd((studyMin / 10) * (window.difMulElos ? window.difMulElos() : 1));
   stXp(studyMin);
   let eff = studyMin;
   const d = lzDebt(),
@@ -1488,7 +1488,7 @@ function stkWipe(d, sk) {
     });
   if (e.g - e.s > 0) {
     stkCfg().elw[d] = e.g - e.s;
-    e.s = e.g;   /* Elos negativos (dívida da liga) não são apagados pelo reset */
+    e.s = e.g; /* Elos negativos (dívida da liga) não são apagados pelo reset */
   }
   toast(
     "💥 " +
