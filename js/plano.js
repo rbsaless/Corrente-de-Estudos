@@ -127,21 +127,59 @@ function plHtml() {
  <div id="pl-semanal" style="margin-top:16px">${plPick()}${planHtml()}</div>`;
 }
 /* ----- escolha das matérias da semana ----- */
+function plCurSel() {
+  const A = S.subjects.filter((x) => !x.arch);
+  return (
+    (S.planSel && S.planSel[plWk(pOff)]) ||
+    A.filter((x) => impOf(x) !== 0).map((x) => x.id)
+  );
+}
+function plEnsureSel(sid) {
+  const c = plCurSel();
+  S.planSel = S.planSel || {};
+  if (!c.includes(sid)) S.planSel[plWk(pOff)] = c.concat(sid);
+}
 function plPick() {
   const A = S.subjects.filter((x) => !x.arch),
-    key = plWk(pOff),
     P = planBuild(pOff),
-    cur =
-      (S.planSel && S.planSel[key]) ||
-      A.filter((x) => impOf(x) !== 0).map((x) => x.id),
+    cur = plCurSel(),
     mm = {};
   if (P) P.subj.forEach((o) => (mm[o.s.id] = o.m));
-  const chips = A.map((x) => {
-    const on = cur.includes(x.id);
-    return `<button class="tq${on ? " on" : ""}" data-a="plxsel" data-sid="${x.id}" aria-pressed="${on}" style="border-color:${x.color}">${on ? "✓ " : ""}${esc(x.name)}${on && mm[x.id] ? " · " + hh(mm[x.id]) : ""}</button>`;
+  const btn = "padding:3px 9px;min-height:30px;font-size:.78rem";
+  const rows = A.map((x) => {
+    const on = cur.includes(x.id),
+      pd = x.pdays || [],
+      q = x.pmin && x.pmin === x.pmax ? +(x.pmin / 60).toFixed(2) : "";
+    return `<div style="border-top:1px solid var(--line);padding:10px 0;${on ? "" : "opacity:.6"}">
+ <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+  <button class="tq${on ? " on" : ""}" data-a="plxsel" data-sid="${x.id}" aria-pressed="${on}" style="border-color:${x.color};flex:1 1 150px;text-align:left">${on ? "✓ " : "＋ "}${esc(x.name)}</button>
+  <label style="display:flex;align-items:center;gap:4px;font-size:.8rem;color:var(--muted)">Horas/semana <input type="number" min="0" max="80" step="0.25" value="${q}" placeholder="auto" data-plxq="${x.id}" style="width:72px" aria-label="Horas por semana de ${esc(x.name)}"></label>
+ </div>
+ <div class="tq-r" style="margin-top:8px;align-items:center"><span style="font-size:.78rem;color:var(--muted)">Dias:</span>${DIAS.map((d, n) => `<button class="tq${pd.includes(n) ? " on" : ""}" data-a="plxwd" data-sid="${x.id}" data-d="${n}" aria-pressed="${pd.includes(n)}" style="${btn}">${d}</button>`).join("")}${pd.length ? "" : '<span style="font-size:.75rem;color:var(--muted)">qualquer dia</span>'}</div>
+ ${on && mm[x.id] ? `<div style="font-size:.78rem;color:var(--muted);margin-top:6px">Sugerido na semana: <b style="color:var(--ink)">${hh(mm[x.id])}</b></div>` : ""}</div>`;
   }).join("");
-  return `<div class="mgs"><h2 style="text-transform:none">📚 Matérias da ${pOff ? "próxima semana" : "semana"}</h2><p class="sub" style="margin:0 0 8px">Toque para escolher o que você quer estudar. O plano é montado só com as matérias marcadas, mais as tarefas pendentes (que sempre entram, mesmo de matérias desmarcadas).</p><div class="tq-r">${chips || '<span class="sub">Adicione matérias na aba Matérias.</span>'}</div><div style="display:flex;gap:6px;margin-top:8px"><button class="btn" data-a="plxselall">Marcar todas</button><button class="btn" data-a="plxselnone">Limpar</button><button class="btn" data-a="plxselauto" title="Volta ao automático">↺ Automático</button></div></div>`;
+  return `<div class="mgs"><h2 style="text-transform:none">📚 Matérias da ${pOff ? "próxima semana" : "semana"}</h2><p class="sub" style="margin:0 0 8px">Marque as matérias que quer estudar, defina as horas por semana e os dias em que pretende estudar cada uma (sem dias marcados = qualquer dia). O plano sugerido é montado com isso, mais as tarefas pendentes, que sempre entram. Horas e dias valem para todas as semanas até você mudar.</p>
+ <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"><button class="btn" data-a="plxselall">Marcar todas</button><button class="btn" data-a="plxselnone">Limpar</button><button class="btn" data-a="plxselauto" title="Volta ao automático">↺ Automático</button></div>
+ ${rows || '<span class="sub">Adicione matérias na aba Matérias.</span>'}</div>`;
 }
+document.addEventListener("change", (e) => {
+  const sid = e.target.dataset && e.target.dataset.plxq;
+  if (!sid) return;
+  const s = S.subjects.find((x) => x.id === sid);
+  if (!s) return;
+  const h = parseFloat(String(e.target.value).replace(",", "."));
+  if (h > 0) {
+    const m = Math.max(15, Math.round((h * 60) / 15) * 15);
+    s.pmin = m;
+    s.pmax = m;
+    plEnsureSel(sid);
+  } else {
+    s.pmin = 0;
+    s.pmax = 0;
+  }
+  save();
+  render();
+});
 /* ----- controle das matérias no Plano semanal ----- */
 let plMS = null;
 function plSetLock(k, sid, v) {
@@ -228,6 +266,17 @@ document.addEventListener("click", (e) => {
       .sort()
       .slice(0, -10)
       .forEach((k) => delete S.planSel[k]);
+    save();
+    render();
+    return;
+  }
+  if (a === "plxwd") {
+    const x = S.subjects.find((y) => y.id === b.dataset.sid),
+      n = +b.dataset.d;
+    if (!x) return;
+    const pd = x.pdays || [];
+    x.pdays = pd.includes(n) ? pd.filter((v) => v !== n) : pd.concat(n).sort();
+    if (x.pdays.length) plEnsureSel(x.id);
     save();
     render();
     return;
