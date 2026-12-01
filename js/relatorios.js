@@ -468,9 +468,9 @@ const RPG = [
       "plan",
       "🗓️ Planejar",
       [
+        ["pl360", "🗺️ Plano"],
         ["planner", "🧭 Planejador"],
         ["tarefas", "✅ Tarefas"],
-        ["plano", "🗓️ Plano semanal"],
         ["cal", "📅 Calendário"],
         ["planej", "🗂️ Matérias"],
       ],
@@ -1752,6 +1752,7 @@ setInterval(() => {
   } catch (x) {}
 }, 6e4);
 function renderRep() {
+  if (rTab === "plano") rTab = "pl360";
   const el = $("#rp");
   if (!el || curPage !== "relatorio") return;
   const tabs = rpTabs();
@@ -1786,6 +1787,10 @@ function renderRep() {
   }
   if (rTab === "tarefas") {
     el.innerHTML = tabs + tkHtml();
+    return;
+  }
+  if (rTab === "pl360") {
+    el.innerHTML = tabs + plHtml();
     return;
   }
   if (rTab === "planner") {
@@ -2035,9 +2040,7 @@ function plWF(it, tot) {
 function plInt(v, it, tot) {
   const x = v.map((n) => Math.floor(n + 1e-9));
   let r = Math.round(tot) - x.reduce((a, b) => a + b, 0);
-  const o = v
-    .map((n, i) => i)
-    .sort((p, q) => v[q] - x[q] - (v[p] - x[p]));
+  const o = v.map((n, i) => i).sort((p, q) => v[q] - x[q] - (v[p] - x[p]));
   for (let k = 0; r > 0 && k < o.length * 3; k++) {
     const i = o[k % o.length];
     if (x[i] < it[i].hi) {
@@ -2091,12 +2094,18 @@ function plTasksDone(keys, i) {
   );
   return m;
 }
+/* matérias escolhidas para a semana (S.planSel[segunda]); sem escolha = automático (todas com importância) */
+const plWk = (off) => fmt(addD(monday(now()), 7 * off));
+function plSelOk(s, off) {
+  const l = S.planSel && S.planSel[plWk(off)];
+  return !l || l.includes(s.id);
+}
 function planBuild(off) {
   const A = S.subjects.filter((s) => !s.arch);
   if (!A.length) return null;
   const T = weekTarget(),
     fixed = {},
-    E = A.filter((s) => impOf(s) !== 0),
+    E = A.filter((s) => impOf(s) !== 0 && plSelOk(s, off)),
     wg = weeklyGoals();
   wg.forEach((g) => {
     if (g.type === "subject" && E.some((s) => s.id === g.sid))
@@ -2120,13 +2129,17 @@ function planBuild(off) {
     fr = E.filter((s) => !(s.id in fixed)),
     it = fr.map((s) => {
       const lo = Math.max(tkw[s.id] || 0, s.pmin || 0, fl0);
-      return { lo, hi: s.pmax > 0 ? Math.max(s.pmax, lo) : Infinity, w: F[s.id].w };
+      return {
+        lo,
+        hi: s.pmax > 0 ? Math.max(s.pmax, lo) : Infinity,
+        w: F[s.id].w,
+      };
     }),
     mv = plWF(it, Math.max(0, T.m - fs)),
     M = {};
   fr.forEach((s, k) => (M[s.id] = Math.round(mv[k] / 15) * 15));
   const subj = A.map((s) => {
-    if (impOf(s) === 0)
+    if (!E.includes(s))
       return {
         s,
         m: 0,
@@ -2195,17 +2208,6 @@ function planBuild(off) {
       }
       return n;
     };
-    /* a) travas manuais (0 = não estudar a matéria naquele dia) */
-    days.forEach((d) => {
-      const L = (S.planLock && S.planLock[keys[d]]) || {};
-      Object.keys(L).forEach((id) => {
-        const k = ix[id];
-        if (k == null || subj[k].out) return;
-        const u = Math.round(L[id] / 15);
-        if (u > 0) put(k, d, u, lg);
-        else banned[k].add(d);
-      });
-    });
     /* b) tarefas: blocos fixos no dia delas (prioridade alta primeiro); se não couber, vão para os dias vizinhos */
     plTasks(keys, i, off)
       .filter((o) => ix[o.s.id] != null)
@@ -2307,7 +2309,23 @@ function planBuild(off) {
       }
       short += left;
     });
+    /* travas manuais: minutos exatos por matéria/dia; somam ou subtraem do total da semana */
+    const delta = { t: 0, s: subj.map(() => 0) };
+    days.forEach((d) => {
+      const L = (S.planLock && S.planLock[keys[d]]) || {};
+      Object.keys(L).forEach((id) => {
+        const k = ix[id];
+        if (k == null) return;
+        const mm = L[id],
+          auto = grid[k][d] * 15;
+        grid[k][d] = mm / 15;
+        lg[k][d] = mm > 0 ? 1 : 0;
+        delta.t += mm - auto;
+        delta.s[k] += mm - auto;
+      });
+    });
     return (memo[i] = {
+      delta,
       grid,
       tg,
       lg,
@@ -2322,7 +2340,7 @@ function planBuild(off) {
     return subj
       .map((o, k) => ({
         s: o.s,
-        m: q.grid[k][d] * 15,
+        m: Math.round(q.grid[k][d] * 15),
         tk: q.tg[k][d] * 15,
         lk: q.lg[k][d] > 0,
       }))
@@ -2364,6 +2382,7 @@ function planBuild(off) {
   const q0 = dist(ti);
   subj.forEach((o, k) => {
     const g = q0.grid[k];
+    o.m = Math.max(0, o.m + q0.delta.s[k]);
     o.days = g.map((u, d) => (u > 0 ? d : -1)).filter((d) => d >= 0);
     o.done =
       off === 0
@@ -2379,10 +2398,10 @@ function planBuild(off) {
     mon,
     off,
     ti,
-    Teff,
+    Teff: Math.max(0, Teff + q0.delta.t),
     up,
     doneNow,
-    remWeek: Math.max(0, Teff - doneNow),
+    remWeek: Math.max(0, Teff + q0.delta.t - doneNow),
     short: q0.short * 15,
   };
 }
@@ -2415,26 +2434,7 @@ const plAt = (c, k) =>
   ` role="button" tabindex="0" data-a="pllock" data-sid="${c.s.id}" data-k="${k}" data-m="${c.m}" title="Toque para fixar ou mudar o tempo desta matéria neste dia"`;
 const plTag = (c) => (c.tk ? " 📌" : "") + (c.lk ? " 🔒" : "");
 function plLock(k, sid, cur) {
-  const s = S.subjects.find((x) => x.id === sid);
-  if (!s) return;
-  const v = prompt(
-    `Quanto tempo de ${s.name} em ${bd(k).slice(0, 5)}? (minutos; 0 = não estudar nesse dia; vazio = voltar ao automático)`,
-    cur ? String(cur) : "60",
-  );
-  if (v === null) return;
-  S.planLock = S.planLock || {};
-  const L = (S.planLock[k] = S.planLock[k] || {});
-  if (v.trim() === "") delete L[sid];
-  else {
-    const x = parseFloat(v.replace(",", "."));
-    if (isNaN(x)) return;
-    L[sid] = Math.max(0, Math.min(720, Math.round(x / 15) * 15));
-  }
-  if (!Object.keys(L).length) delete S.planLock[k];
-  const old = fmt(addD(now(), -60));
-  Object.keys(S.planLock).forEach((d) => d < old && delete S.planLock[d]);
-  save();
-  render();
+  plMenu(k, sid, cur);
 }
 function planHtml() {
   const P = planBuild(pOff),
@@ -2489,7 +2489,22 @@ function planHtml() {
         D.st === "future" && D.planTot
           ? ` <span style="font-weight:400;color:var(--muted)">· ${hh(D.planTot)}</span>`
           : "";
-      return `<div class="pd${k === t ? " today" : ""}${D.st === "past" ? " past" : ""}"><h4>${DIAS[i]} ${p2(d.getDate())}/${p2(d.getMonth() + 1)}${head}</h4>${sub}${chips || (D.st === "future" ? '<span class="sub" style="font-size:.8rem;margin:0">Descanso</span>' : "")}${D.tl.slice(0, 4).map((o) => `<span class="pe" title="Tarefa fixa no plano${o.x.prio ? " · prioridade " + (PR[o.x.prio] || "") : ""}">📌 ${esc(o.x.name)} · ${hh(o.m)}</span>`).join("")}${D.tl.length > 4 ? `<span class="pe">📌 +${D.tl.length - 4} tarefa${pl(D.tl.length - 4)}</span>` : ""}${exs.map((o) => `<span class="pe">📝 ${esc(o.x.name)}</span>`).join("")}${rv ? `<span class="pe">🔁 ${rv} revisã${rv === 1 ? "o" : "ões"}</span>` : ""}${D.st === "past" ? "" : `<select data-pladd="${k}" aria-label="Fixar tempo de uma matéria em ${DIAS[i]}" style="font-size:.75rem;margin-top:4px;max-width:100%"><option value="">＋ fixar matéria</option>${P.subj.filter((o) => !o.out).map((o) => `<option value="${o.s.id}">${esc(o.s.name)}</option>`).join("")}</select>`}</div>`;
+      return `<div class="pd${k === t ? " today" : ""}${D.st === "past" ? " past" : ""}"><h4>${DIAS[i]} ${p2(d.getDate())}/${p2(d.getMonth() + 1)}${head}</h4>${sub}${chips || (D.st === "future" ? '<span class="sub" style="font-size:.8rem;margin:0">Descanso</span>' : "")}${D.tl
+        .slice(0, 4)
+        .map(
+          (o) =>
+            `<span class="pe" title="Tarefa fixa no plano${o.x.prio ? " · prioridade " + (PR[o.x.prio] || "") : ""}">📌 ${esc(o.x.name)} · ${hh(o.m)}</span>`,
+        )
+        .join(
+          "",
+        )}${D.tl.length > 4 ? `<span class="pe">📌 +${D.tl.length - 4} tarefa${pl(D.tl.length - 4)}</span>` : ""}${exs.map((o) => `<span class="pe">📝 ${esc(o.x.name)}</span>`).join("")}${rv ? `<span class="pe">🔁 ${rv} revisã${rv === 1 ? "o" : "ões"}</span>` : ""}${
+        D.st === "past"
+          ? ""
+          : `<select data-pladd="${k}" aria-label="Fixar tempo de uma matéria em ${DIAS[i]}" style="font-size:.75rem;margin-top:4px;max-width:100%"><option value="">＋ fixar matéria</option>${P.subj
+              .filter((o) => !o.out)
+              .map((o) => `<option value="${o.s.id}">${esc(o.s.name)}</option>`)
+              .join("")}</select>`
+      }</div>`;
     })
     .join("");
   let obj = "";
@@ -2517,15 +2532,24 @@ function planHtml() {
         : `Projeção para a semana que vem: meta de <b style="color:var(--ink)">${hh(P.Teff)}</b> (${P.T.src}). ${how} Ela é recalculada todo dia quando a semana começar.`;
   const cfg = planCfg(),
     locked = P.days.some((D) => S.planLock && S.planLock[D.k]),
-    bar = `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin:8px 0">${plLab("Perfil do plano", `<select data-plcfg="prof" aria-label="Perfil do plano">${Object.entries(PL_PROF).map(([v, l]) => `<option value="${v}"${cfg.prof === v ? " selected" : ""}>${l}</option>`).join("")}</select>`)}${plLab("Tempo de tarefa sem estimativa (min)", `<input type="number" data-plcfg="est" min="15" max="240" step="15" value="${cfg.est}" style="width:90px" aria-label="Tempo padrão de tarefa sem estimativa">`)}${locked ? `<button class="btn" data-a="plunlock">Limpar travas da semana</button>` : ""}</div>`;
+    bar = `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin:8px 0">${plLab(
+      "Perfil do plano",
+      `<select data-plcfg="prof" aria-label="Perfil do plano">${Object.entries(
+        PL_PROF,
+      )
+        .map(
+          ([v, l]) =>
+            `<option value="${v}"${cfg.prof === v ? " selected" : ""}>${l}</option>`,
+        )
+        .join("")}</select>`,
+    )}${plLab("Tempo de tarefa sem estimativa (min)", `<input type="number" data-plcfg="est" min="15" max="240" step="15" value="${cfg.est}" style="width:90px" aria-label="Tempo padrão de tarefa sem estimativa">`)}${locked ? `<button class="btn" data-a="plunlock">Limpar travas da semana</button>` : ""}</div>`;
   return `<div class="mgs"><div class="ch"><h2 style="text-transform:none">Plano semanal sugerido</h2>${seg}</div>
  ${obj}${warn}
  <p class="sub" style="margin-top:0">${intro}</p>${bar}
  <div class="pg">${days}</div>
  <div class="fa" style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn main" data-a="plapply">Adicionar ao calendário</button></div>
  <p class="sub" style="margin:8px 0 0;font-size:.8rem">Só entram os blocos de estudo que ainda não existem no calendário (as tarefas 📌 já estão lá); os já criados mantêm o tempo. Para hoje, entra o que ainda falta. Toque num bloco de matéria para fixar ou mudar o tempo dele naquele dia (🔒); 0 = não estudar a matéria nesse dia.</p></div>
- <div class="mgs"><h2>Peso por matéria</h2><p class="sub" style="margin-top:0">Ajuste a dificuldade, a importância, a prioridade no plano, os dias em que planeja estudar, o mínimo e o máximo por semana, o conteúdo já visto, o domínio e o peso na prova de cada matéria (campos extras valem só para o plano; "—" = não informado). O plano e as sugestões se atualizam.</p>
- ${P.subj.map((o) => `<div class="mgc" style="--c:${o.s.color}"><div class="mgh"><div class="mgt">${esc(o.s.name)}<small>${o.out ? "fora do plano semanal · sem importância" : (o.m ? hh(o.m) + "/semana" : "sem tempo sugerido") + (pOff === 0 && o.m ? ` · feito ${hh(o.done)} · falta ${hh(o.rem)}` : "") + (o.days.length ? " · " + o.days.map((d) => DNAMES[d]).join(", ") : "") + (o.fx ? " · meta de tempo" : "") + (o.tk ? " · tarefas " + hh(o.tk) : "") + (o.f.why ? " · " + o.f.why : "")}</small></div><label style="font-size:.8rem;color:var(--muted);display:flex;flex-direction:column;gap:2px">Dificuldade${diffSel(o.s)}</label><label style="font-size:.8rem;color:var(--muted);display:flex;flex-direction:column;gap:2px">Importância${impSel(o.s)}</label></div>${o.out ? "" : `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">${planExtra(o.s)}</div>`}</div>`).join("")}</div>`;
+`;
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest(
@@ -2556,8 +2580,8 @@ document.addEventListener("click", (e) => {
     if (D.k < t) return;
     D.plan.forEach((c) => {
       let m = (D.k === t ? c.m - (c.s.days[t] || 0) : c.m) - (c.tk || 0);
-      m = Math.floor(m / 15) * 15;
-      if (m < 15) return;
+      m = Math.floor(m);
+      if (m < 5) return;
       const nm = "Estudar " + c.s.name,
         T = (c.s.topics = c.s.topics || []);
       if (T.some((x) => x.name === nm && x.date === D.k)) return;
@@ -2596,7 +2620,10 @@ document.addEventListener("change", (e) => {
     if (d.plcfg === "prof") S.planCfg.prof = e.target.value;
     else {
       const n = parseFloat(e.target.value);
-      S.planCfg.est = Math.max(15, Math.min(240, Math.round((n > 0 ? n : 45) / 15) * 15));
+      S.planCfg.est = Math.max(
+        15,
+        Math.min(240, Math.round((n > 0 ? n : 45) / 15) * 15),
+      );
     }
     save();
     render();
@@ -2607,7 +2634,11 @@ document.addEventListener("change", (e) => {
   }
 });
 document.addEventListener("keydown", (e) => {
-  if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches('[data-a="pllock"]')) {
+  if (
+    (e.key === "Enter" || e.key === " ") &&
+    e.target.matches &&
+    e.target.matches('[data-a="pllock"]')
+  ) {
     e.preventDefault();
     e.target.click();
   }
