@@ -1753,6 +1753,7 @@ setInterval(() => {
 }, 6e4);
 function renderRep() {
   if (rTab === "plano") rTab = "pl360";
+  plTmHome();
   const el = $("#rp");
   if (!el || curPage !== "relatorio") return;
   const tabs = rpTabs();
@@ -1791,6 +1792,7 @@ function renderRep() {
   }
   if (rTab === "pl360") {
     el.innerHTML = tabs + plHtml();
+    plTmPut();
     return;
   }
   if (rTab === "planner") {
@@ -2497,14 +2499,7 @@ function planHtml() {
         )
         .join(
           "",
-        )}${D.tl.length > 4 ? `<span class="pe">📌 +${D.tl.length - 4} tarefa${pl(D.tl.length - 4)}</span>` : ""}${exs.map((o) => `<span class="pe">📝 ${esc(o.x.name)}</span>`).join("")}${rv ? `<span class="pe">🔁 ${rv} revisã${rv === 1 ? "o" : "ões"}</span>` : ""}${
-        D.st === "past"
-          ? ""
-          : `<select data-pladd="${k}" aria-label="Fixar tempo de uma matéria em ${DIAS[i]}" style="font-size:.75rem;margin-top:4px;max-width:100%"><option value="">＋ fixar matéria</option>${P.subj
-              .filter((o) => !o.out)
-              .map((o) => `<option value="${o.s.id}">${esc(o.s.name)}</option>`)
-              .join("")}</select>`
-      }</div>`;
+        )}${D.tl.length > 4 ? `<span class="pe">📌 +${D.tl.length - 4} tarefa${pl(D.tl.length - 4)}</span>` : ""}${exs.map((o) => `<span class="pe">📝 ${esc(o.x.name)}</span>`).join("")}${rv ? `<span class="pe">🔁 ${rv} revisã${rv === 1 ? "o" : "ões"}</span>` : ""}${D.st === "past" ? "" : `<select data-pladd="${k}" aria-label="Adicionar matéria em ${DIAS[i]}" style="font-size:.75rem;margin-top:4px;max-width:100%"><option value="">＋ adicionar matéria</option>${P.subj.map((o) => `<option value="${o.s.id}">${esc(o.s.name)}</option>`).join("")}</select>`}</div>`;
     })
     .join("");
   let obj = "";

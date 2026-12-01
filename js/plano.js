@@ -122,7 +122,7 @@ function plHtml() {
       '<p class="sub" style="margin:4px 0">Nenhuma tarefa pendente neste mês.</p>',
     tasks = `<div class="mgs"><h2 style="text-transform:none">✅ Tarefas de ${MESES[m]}${est ? " · " + hh(est) + " planejadas" : ""}</h2>${late ? `<p class="sub" style="margin:0 0 6px">⚠️ ${late} tarefa${late > 1 ? "s" : ""} atrasada${late > 1 ? "s" : ""} (veja na aba Tarefas).</p>` : ""}${tHtml}
  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><select id="pl-ts" style="flex:1 1 120px">${A.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join("")}</select><input id="pl-tn" placeholder="Nova tarefa" maxlength="80" style="flex:2 1 150px"><input id="pl-td" type="date" value="${plRef}" style="flex:1 1 130px"><input id="pl-te" type="number" min="0" step="5" placeholder="min" style="width:64px"><button class="btn main" data-a="plxtask">+ Tarefa</button></div></div>`;
-  return `<div class="mgs"><h2 style="text-transform:none">🗺️ Plano</h2><p class="sub" style="margin:0">Planeje dia, semana, mês e ano aqui. Metas e tarefas ficam todas nesta página; o Plano semanal está no final.</p></div>
+  return `<div id="tm-plano-slot" style="margin-bottom:12px"></div><div class="mgs"><h2 style="text-transform:none">🗺️ Plano</h2><p class="sub" style="margin:0">Planeje dia, semana, mês e ano aqui. Metas e tarefas ficam todas nesta página; o Plano semanal está no final.</p></div>
  <div class="pn-lay"><div class="pn-cal">${cal}${sum}</div><div class="pn-tk">${goals}${tasks}</div></div>
  <div id="pl-semanal" style="margin-top:16px">${plPick()}${planHtml()}</div>`;
 }
@@ -271,3 +271,23 @@ document.addEventListener("click", (e) => {
   }
   renderRep();
 });
+
+/* ----- cronômetro no topo da aba Plano (volta para o início ao sair) ----- */
+function plTmHome() {
+  const tm = document.getElementById("tm"),
+    h = document.getElementById("tm-home");
+  if (tm && h && tm.parentNode !== h && tm.closest("#rp")) h.appendChild(tm);
+}
+function plTmPut() {
+  const tm = document.getElementById("tm"),
+    sl = document.getElementById("tm-plano-slot");
+  if (tm && sl && tm.parentNode !== sl) sl.appendChild(tm);
+}
+(function () {
+  const pg = document.getElementById("pg-relatorio");
+  if (pg)
+    new MutationObserver(() => pg.hidden && plTmHome()).observe(pg, {
+      attributes: true,
+      attributeFilter: ["hidden"],
+    });
+})();
