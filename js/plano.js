@@ -149,11 +149,14 @@ function plPick() {
   const rows = A.map((x) => {
     const on = cur.includes(x.id),
       pd = x.pdays || [],
-      q = x.pmin && x.pmin === x.pmax ? +(x.pmin / 60).toFixed(2) : "";
+      q =
+        x.pmin && x.pmin === x.pmax
+          ? p2(Math.floor(x.pmin / 60)) + ":" + p2(x.pmin % 60)
+          : "";
     return `<div style="border-top:1px solid var(--line);padding:10px 0;${on ? "" : "opacity:.6"}">
  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
   <button class="tq${on ? " on" : ""}" data-a="plxsel" data-sid="${x.id}" aria-pressed="${on}" style="border-color:${x.color};flex:1 1 150px;text-align:left">${on ? "✓ " : "＋ "}${esc(x.name)}</button>
-  <label style="display:flex;align-items:center;gap:4px;font-size:.8rem;color:var(--muted)">Horas/semana <input type="number" min="0" max="80" step="0.25" value="${q}" placeholder="auto" data-plxq="${x.id}" style="width:72px" aria-label="Horas por semana de ${esc(x.name)}"></label>
+  <label style="display:flex;align-items:center;gap:4px;font-size:.8rem;color:var(--muted)">Tempo/semana <input type="text" inputmode="numeric" maxlength="5" value="${q}" placeholder="--:--" data-plxq="${x.id}" style="width:78px;text-align:center;font-variant-numeric:tabular-nums" aria-label="Tempo por semana de ${esc(x.name)} (HH:MM)"></label>
  </div>
  <div class="tq-r" style="margin-top:8px;align-items:center"><span style="font-size:.78rem;color:var(--muted)">Dias:</span>${DIAS.map((d, n) => `<button class="tq${pd.includes(n) ? " on" : ""}" data-a="plxwd" data-sid="${x.id}" data-d="${n}" aria-pressed="${pd.includes(n)}" style="${btn}">${d}</button>`).join("")}${pd.length ? "" : '<span style="font-size:.75rem;color:var(--muted)">qualquer dia</span>'}</div>
  ${on && mm[x.id] ? `<div style="font-size:.78rem;color:var(--muted);margin-top:6px">Sugerido na semana: <b style="color:var(--ink)">${hh(mm[x.id])}</b></div>` : ""}</div>`;
@@ -162,14 +165,20 @@ function plPick() {
  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"><button class="btn" data-a="plxselall">Marcar todas</button><button class="btn" data-a="plxselnone">Limpar</button><button class="btn" data-a="plxselauto" title="Volta ao automático">↺ Automático</button></div>
  ${rows || '<span class="sub">Adicione matérias na aba Matérias.</span>'}</div>`;
 }
+document.addEventListener("input", (e) => {
+  const t = e.target;
+  if (!t.dataset || t.dataset.plxq == null) return;
+  const d = t.value.replace(/\D/g, "").slice(-4);
+  t.value = d ? d.padStart(4, "0").replace(/^(\d\d)(\d\d)$/, "$1:$2") : "";
+});
 document.addEventListener("change", (e) => {
   const sid = e.target.dataset && e.target.dataset.plxq;
   if (!sid) return;
   const s = S.subjects.find((x) => x.id === sid);
   if (!s) return;
-  const h = parseFloat(String(e.target.value).replace(",", "."));
-  if (h > 0) {
-    const m = Math.max(15, Math.round((h * 60) / 15) * 15);
+  const d = e.target.value.replace(/\D/g, "").padStart(4, "0"),
+    m = parseInt(d.slice(0, 2)) * 60 + parseInt(d.slice(2));
+  if (m > 0) {
     s.pmin = m;
     s.pmax = m;
     plEnsureSel(sid);

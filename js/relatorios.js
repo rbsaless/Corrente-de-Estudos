@@ -2140,6 +2140,9 @@ function planBuild(off) {
     mv = plWF(it, Math.max(0, T.m - fs)),
     M = {};
   fr.forEach((s, k) => (M[s.id] = Math.round(mv[k] / 15) * 15));
+  fr.forEach((s) => {
+    if (s.pmin > 0 && s.pmin === s.pmax) M[s.id] = s.pmin;
+  }); /* tempo semanal fixado: minutos exatos */
   const subj = A.map((s) => {
     if (!E.includes(s))
       return {
@@ -2310,6 +2313,23 @@ function planBuild(off) {
         left = r2.left;
       }
       short += left;
+    });
+    /* tempo semanal fixado (exato): reescala os blocos livres da matéria para somar os minutos pedidos */
+    subj.forEach((o, k) => {
+      const E = o.s.pmin > 0 && o.s.pmin === o.s.pmax ? o.s.pmin : 0;
+      if (!E || o.out) return;
+      const tk = tg[k].reduce((a, b) => a + b, 0) * 15,
+        want = Math.max(0, E - doneTo(i, o.s) - tk),
+        fr = days.map((d) => Math.max(0, grid[k][d] - tg[k][d])),
+        sum = fr.reduce((a, b) => a + b, 0);
+      if (sum > 0)
+        days.forEach(
+          (d, q) => (grid[k][d] = tg[k][d] + ((fr[q] / sum) * want) / 15),
+        );
+      else if (want > 0) {
+        const ad = o.allow ? days.filter((d) => o.allow.includes(d)) : days;
+        grid[k][(ad.length ? ad : days)[0]] += want / 15;
+      }
     });
     /* travas manuais: minutos exatos por matéria/dia; somam ou subtraem do total da semana */
     const delta = { t: 0, s: subj.map(() => 0) };
