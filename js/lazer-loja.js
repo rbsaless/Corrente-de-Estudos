@@ -854,8 +854,8 @@ function idTick(quiet) {
     lzSettle();
   }
   if (S.brk && S.brk.end > a) {
-    if (S.brk.end > n) {
-      d.last = n;
+    if (S.brk.end + (S.brk.start ? 8000 : 0) > n) {
+      if (!S.brk.start) d.last = n;
       save();
       return;
     }

@@ -1108,9 +1108,9 @@ function tStart(sid, tid) {
   tpUnp = null;
   const plannedMin = tech ? tech.f : tk ? tk.dur || tk.est || 45 : 45;
   const B0 = S.brk;
-  if (B0 && B0.start && Date.now() <= B0.end && !unp) {
+  if (B0 && B0.start && Date.now() <= B0.end + 15000 && !unp) {
     const s0 = S.subjects.find((x) => x.id === B0.sid),
-      bm = Math.round((Date.now() - B0.start) / 6e4);
+      bm = Math.round((Math.min(Date.now(), B0.end) - B0.start) / 6e4);
     if (s0 && bm > 0) {
       const k0 = fmt(new Date(B0.start));
       s0.days[k0] = (s0.days[k0] || 0) + bm;
@@ -1306,6 +1306,16 @@ function techTick() {
   if (!T && B) {
     const w = $("#tbrkw");
     if (w) w.innerHTML = brkHtml();
+    if (B.start && !B.auto && Date.now() >= B.end && Date.now() - B.end < 15000) {
+      const sb = S.subjects.find((x) => x.id === B.sid);
+      if (sb) {
+        B.auto = 1;
+        const ok = B.tid && (sb.topics || []).some((x) => x.id === B.tid);
+        tStart(B.sid, ok ? B.tid : "");
+        notify("▶ Pausa concluída: próximo bloco iniciado automaticamente.");
+        return;
+      }
+    }
     if (!B.notified && Date.now() >= B.end) {
       B.notified = true;
       save();
