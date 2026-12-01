@@ -122,6 +122,14 @@
       slot = document.getElementById("tm-cal-slot"),
       cw = document.getElementById("rp-cal");
     if (!tm || !home || !slot) return;
+    /* aba Plano: o cronômetro fica no topo dela */
+    const ps = document.getElementById("tm-plano-slot"),
+      pgR = document.getElementById("pg-relatorio");
+    if (ps && pgR && !pgR.hidden) {
+      if (tm.parentNode !== ps) ps.appendChild(tm);
+      tm.classList.remove("tm-on-cal");
+      return;
+    }
     const onCalTab =
       !!cw && !cw.hidden && !document.getElementById("pg-relatorio").hidden;
     const want = onCalTab && C.timerOnCal ? slot : home;
