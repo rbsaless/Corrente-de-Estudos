@@ -42,6 +42,28 @@ function plGoalRow(g, A) {
       : "Todas as matérias";
   return `<div style="margin:8px 0"><div class="ch" style="gap:8px"><span><b>${plLabel(g)}</b> · ${nm}${g.text ? " · " + esc(g.text) : ""}</span><span>${hh(got)} / ${hh(g.min)} ${pc >= 100 ? "✅" : ""} <button class="btn" data-a="plxdel" data-id="${g.id}" aria-label="Remover meta">✕</button></span></div><div style="height:8px;border-radius:99px;background:var(--line);margin-top:4px"><div style="height:8px;border-radius:99px;width:${pc}%;background:${pc >= 100 ? "#00A878" : "var(--flame)"}"></div></div></div>`;
 }
+/* metas vindas de "Matérias da semana": 6-7 dias (ou nenhum) = semana; 1 dia = dia; 2-5 dias = especial */
+function plDerived(A, t) {
+  const [a, b] = plRange("week", t),
+    mon = monday(parse(t));
+  return A.filter((x) => x.pmin > 0 && x.pmin === x.pmax).map((x) => {
+    const pd = x.pdays || [],
+      n = pd.length,
+      per = n === 1 ? "day" : n >= 2 && n <= 5 ? "special" : "week",
+      got = n === 1 ? x.days[fmt(addD(mon, pd[0]))] || 0 : plStudied(x, a, b);
+    return {
+      s: x,
+      per,
+      min: x.pmin,
+      got,
+      dias: n && n < 6 ? pd.map((d) => DIAS[d]).join(", ") : "",
+    };
+  });
+}
+function plDRow(g) {
+  const pc = g.min ? Math.min(100, Math.round((g.got / g.min) * 100)) : 0;
+  return `<div style="margin:8px 0"><div class="ch" style="gap:8px"><span><b>Semana</b> · <span style="color:${g.s.color}">● ${esc(g.s.name)}</span>${g.dias ? " · " + g.dias : ""} <small style="color:var(--muted)">(Matérias da semana)</small></span><span>${hh(g.got)} / ${hh(g.min)} ${pc >= 100 ? "✅" : ""}</span></div><div style="height:8px;border-radius:99px;background:var(--line);margin-top:4px"><div style="height:8px;border-radius:99px;width:${pc}%;background:${pc >= 100 ? "#00A878" : "var(--flame)"}"></div></div></div>`;
+}
 function plHtml() {
   const t = fmt(now());
   if (!plRef) plRef = t;
@@ -85,14 +107,18 @@ function plHtml() {
   const G = S.plano.goals,
     cur = (g) => plRange(g.per, g.key)[1] >= t,
     order = ["day", "week", "month", "year"],
-    grp = order
+    DV = plDerived(A, t),
+    grp = [...order, "special"]
       .map((p) => {
-        const L = G.filter((g) => g.per === p && cur(g)).sort((x, z) =>
-          x.key < z.key ? -1 : 1,
-        );
-        return L.length
-          ? `<div style="margin-top:10px"><b style="font-size:.78rem;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)">Metas do ${PLN[p].toLowerCase()}</b>${L.map((g) => plGoalRow(g, A)).join("")}</div>`
-          : "";
+        const L =
+            p === "special"
+              ? []
+              : G.filter((g) => g.per === p && cur(g)).sort((x, z) =>
+                  x.key < z.key ? -1 : 1,
+                ),
+          Dl = DV.filter((x) => x.per === p);
+        if (!L.length && !Dl.length) return "";
+        return `<div style="margin-top:10px"><b style="font-size:.78rem;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)">${p === "special" ? "Metas especiais (dias escolhidos)" : "Metas do " + PLN[p].toLowerCase()}</b>${L.map((g) => plGoalRow(g, A)).join("")}${Dl.map(plDRow).join("")}</div>`;
       })
       .join(""),
     old = G.filter((g) => !cur(g)).sort((x, z) => (x.key < z.key ? 1 : -1)),
