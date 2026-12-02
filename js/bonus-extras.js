@@ -99,9 +99,9 @@
     const r = retro(key), [y, m] = key.split("-");
     const opts = months.map((k) => `<option value="${k}"${k === key ? " selected" : ""}>${MN[+k.slice(5) - 1]} ${k.slice(0, 4)}</option>`).join("");
     const body = r.t
-      ? `<div id="bx-card" style="padding:18px;border-radius:14px;background:linear-gradient(135deg,#5b3df5,#e0408f);color:#fff;text-align:center"><div style="opacity:.8">Retrospectiva</div><h2 style="margin:4px 0">${MN[+m - 1]} ${y}</h2><div style="font-size:2.2rem;font-weight:800">${H(r.t)}</div><div>estudadas em ${r.days} dia${r.days > 1 ? "s" : ""}</div><hr style="opacity:.3"><div>📅 Melhor dia: ${r.best.split("-").reverse().slice(0, 2).join("/")} (${H(r.bm)})</div><div>📚 Matéria mais estudada: ${esc(r.top[0])} (${H(r.top[1])})</div><div>🎯 Sessões de foco profundo: ${r.deep}</div><div>⏱ Maior sessão: ${r.long} min</div></div><button class="btn main" data-bx="share" style="margin-top:8px">📤 Compartilhar</button>`
+      ? `<div id="bx-card" style="padding:18px;border-radius:14px;background:linear-gradient(135deg,#5b3df5,#e0408f);color:#fff;text-align:center"><div style="opacity:.8">Retrospectiva</div><h2 style="margin:4px 0">${MN[+m - 1]} ${y}</h2><div style="font-size:2.2rem;font-weight:800">${H(r.t)}</div><div>estudadas em ${r.days} dia${r.days > 1 ? "s" : ""}</div><hr style="opacity:.3"><div>📅 Melhor dia: ${r.best.split("-").reverse().slice(0, 2).join("/")} (${H(r.bm)})</div><div>📚 Matéria mais estudada: ${esc(r.top[0])} (${H(r.top[1])})</div><div>🎯 Sessões de foco profundo: ${r.deep}</div><div>⏱ Maior sessão: ${r.long} min</div></div><button class="btn main" data-bx="share" style="margin-top:8px;width:100%">📤 Compartilhar</button>`
       : '<p class="sub">Sem estudo registrado neste mês.</p>';
-    return `<h3>📅 Retrospectiva mensal</h3><select id="bx-m">${opts}</select>${body}`;
+    return `<h3>📅 Retrospectiva mensal</h3><select id="bx-m" style="width:100%;margin:6px 0">${opts}</select>${body}`;
   }
   function open(key) {
     check();
@@ -115,7 +115,8 @@
     if (!dlg) {
       dlg = document.createElement("dialog");
       dlg.id = "bxdlg";
-      dlg.innerHTML = '<div class="dl" id="bxBody" style="max-width:420px"></div>';
+      dlg.style.cssText = "position:fixed;inset:0;margin:auto;width:min(440px,94vw);max-height:88vh;overflow-y:auto;padding:0;border:1px solid #fff3;border-radius:16px;background:var(--bg2,var(--card,#2a1f5c));color:inherit;";
+      dlg.innerHTML = '<div id="bxBody" style="width:100%;max-width:none;box-sizing:border-box;padding:16px;margin:0;display:block"></div>';
       document.body.appendChild(dlg);
       dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
       dlg.addEventListener("change", (e) => { if (e.target.id === "bx-m") open(e.target.value); });
@@ -132,7 +133,7 @@
         }
       });
     }
-    document.getElementById("bxBody").innerHTML = `<div class="row"><h2 style="margin:0">🏆 Bônus</h2><button class="btn" onclick="document.getElementById('bxdlg').close()">Fechar</button></div>
+    document.getElementById("bxBody").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">🏆 Bônus</h2><button class="btn" onclick="document.getElementById('bxdlg').close()">Fechar</button></div>
 ${bossHtml()}<h3>🌟 Semana perfeita</h3><div>${dots}</div><p class="sub">Mínimo de ${b.min} min por dia nos 7 dias da semana (seg–dom): +30 Elos.</p>
 <p class="sub">🎯 Foco profundo: sessão contínua de 50+ min dá 1 Elo a cada 25 min. 🎲 Combo: 3 matérias ou 3 períodos (manhã/tarde/noite) no dia: +3 Elos. Chefe derrotado: +40 Elos.</p>${retroHtml(key)}`;
     if (!dlg.open) dlg.showModal();
