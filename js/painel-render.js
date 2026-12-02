@@ -1108,15 +1108,10 @@ function tStart(sid, tid) {
   tpUnp = null;
   const plannedMin = tech ? tech.f : tk ? tk.dur || tk.est || 45 : 45;
   const B0 = S.brk;
-  if (B0 && B0.start && Date.now() <= B0.end + 15000 && !unp) {
-    const s0 = S.subjects.find((x) => x.id === B0.sid),
-      bm = Math.round((Math.min(Date.now(), B0.end) - B0.start) / 6e4);
-    if (s0 && bm > 0) {
-      const k0 = fmt(new Date(B0.start));
-      s0.days[k0] = (s0.days[k0] || 0) + bm;
-      (s0.sessions = s0.sessions || []).push([iso(new Date(B0.start)), iso(new Date()), 0, Date.now()]);
-      toast("☕ Pausa validada: +" + bm + " min contados como estudo.");
-    }
+  let chain = null;
+  if (B0 && B0.start && B0.chain && Date.now() <= B0.end + 15000 && !unp) {
+    chain = B0.chain;
+    chain.pend = { start: B0.start, m: Math.round((Math.min(Date.now(), B0.end) - B0.start) / 6e4) };
   }
   S.brk = null;
   S.timer = {
@@ -1127,6 +1122,10 @@ function tStart(sid, tid) {
     plannedMin,
   };
   if (tech) S.timer.tech = tech;
+  if (chain) {
+    S.timer.chain = chain;
+    S.timer.off = Date.now() - chain.first;
+  }
   if (unp) S.timer.unp = 1;
   if (tech)
     try {
@@ -1237,7 +1236,7 @@ function drawTm() {
   el.innerHTML = `<span aria-hidden="true">⏱</span><select id="tm-s" aria-label="Matéria do cronômetro"${T ? " disabled" : ""}>${A.map((s) => `<option value="${s.id}"${s.id === (T ? T.sid : tmSel) ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select><span class="clk" id="clk">${clk()}</span>${T && T.tid ? tkName(T) : ""}${T && T.unp ? '<span class="tbadge">🚫 Fora do plano: conta como ocioso</span>' : ""}${T && T.tech ? `<span class="tbadge">${TECH[T.tech.id].i} ${TECH[T.tech.id].n} ${T.tech.f}/${T.tech.b} · <span class="tbrk" id="trem">${remTxt()}</span></span>` : ""}${!T && S.brk ? `<span class="tbadge" id="tbrkw">${brkHtml()}</span><button class="btn main" data-a="tnext">▶ Próximo bloco</button><button class="ghost" data-a="tskip">Pular pausa</button>` : ""}${!T ? `<select id="tm-tech" aria-label="Técnica de estudo" title="Técnica de estudo">${techOpts()}</select>` : ""}${T ? '<button class="btn main" data-a="tpause">⏸ Pausar e salvar</button>' : `<button class="btn main" data-a="tplay">▶ ${tmLast ? "Retomar (novo bloco)" : "Iniciar"}</button>${S.tmPref === "none" ? '<button class="ghost" data-a="tpref">Perguntar a tarefa</button>' : '<button class="ghost" data-a="tplay0" title="Iniciar sem escolher tarefa">⚡ Sem tarefa</button>'} <label style="display:inline-flex;align-items:center;gap:6px;font-size:.85rem;cursor:pointer;color:var(--muted)" title="Exige cumprir 80% da meta de tempo para evitar perda de lazer"><input type="checkbox" id="tm-ton" ${S.cf && S.cf.allOrNothing ? "checked" : ""}> ⚡ Tudo ou Nada</label>`}`;
 }
 const clk = () => {
-  const t = S.timer ? Math.floor((Date.now() - S.timer.start) / 1e3) : tmLast;
+  const t = S.timer ? Math.floor((Date.now() - S.timer.start + (S.timer.off || 0)) / 1e3) : tmLast;
   return (
     p2(Math.floor(t / 3600)) +
     ":" +
@@ -1280,6 +1279,16 @@ function techTick() {
     B = S.brk,
     r = $("#trem");
   if (r && T) r.textContent = remTxt();
+  if (T && T.chain && T.chain.pend && Date.now() - T.start >= 10 * 6e4) {
+    const pd = T.chain.pend, sj = S.subjects.find((x) => x.id === T.sid);
+    T.chain.pend = null;
+    if (sj) {
+      const k0 = fmt(new Date(pd.start));
+      sj.days[k0] = (sj.days[k0] || 0) + pd.m;
+    }
+    save();
+    toast("☕ Pausa validada: +" + pd.m + " min contados como estudo.");
+  }
   if (T && T.tech) {
     const endAt = T.start + T.tech.f * 6e4;
     if (Date.now() >= endAt) {
@@ -1298,7 +1307,12 @@ function techTick() {
       notify(
         `${TECH[th.id].i} Foco concluído (${th.f} min)! Pausa de ${th.b} min: só conta como estudo se você voltar ao próximo bloco; senão vira ociosidade.`,
       );
+      const first = T.chain ? T.chain.first : T.start;
       tpause(endAt);
+      const s2 = S.subjects.find((x) => x.id === sid),
+        ls = s2 && s2.sessions && s2.sessions[s2.sessions.length - 1];
+      if (S.brk) S.brk.chain = ls ? { first, ts: [ls[3]] } : null;
+      save();
       drawTm();
       return;
     }
@@ -1353,13 +1367,21 @@ function tpause0(endAt) {
     a = new Date(T.start),
     b = new Date(e);
   S.timer = null;
+  const pd = T.chain && T.chain.pend;
+  if (pd && pd.m > 0 && !T.unp) {
+    try {
+      if (idCfg().on) idCharge(pd.start, pd.start + pd.m * 6e4);
+    } catch (e) {}
+  }
   if (s) {
-    (s.sessions = s.sessions || []).push([
-      iso(a),
-      iso(b),
-      T.unp ? 1 : 0,
-      Date.now(),
-    ]);
+    s.sessions = s.sessions || [];
+    const ses = [iso(a), iso(b), T.unp ? 1 : 0, Date.now()], ch = T.chain;
+    if (ch && ch.ts) {
+      s.sessions = s.sessions.filter((x) => !ch.ts.includes(x[3]));
+      ses[0] = iso(new Date(ch.first));
+      if (ch.pend) ses[1] = iso(new Date(e - ch.pend.m * 6e4));
+    }
+    s.sessions.push(ses);
     const add = (d, m) => {
       s.days[fmt(d)] = (s.days[fmt(d)] || 0) + Math.round(m);
       if (T.unp) {
