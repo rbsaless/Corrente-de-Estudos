@@ -2100,6 +2100,8 @@ function plTasksDone(keys, i) {
 const plWk = (off) => fmt(addD(monday(now()), 7 * off));
 function plSelOk(s, off) {
   const l = S.planSel && S.planSel[plWk(off)];
+  /* Modo Prova ativo: o plano só lista as matérias de foco */
+  if (window.mpHide && window.mpHide(s, off)) return false;
   return !l || l.includes(s.id);
 }
 function planBuild(off) {
@@ -2215,7 +2217,7 @@ function planBuild(off) {
     };
     /* b) tarefas: blocos fixos no dia delas (prioridade alta primeiro); se não couber, vão para os dias vizinhos */
     plTasks(keys, i, off)
-      .filter((o) => ix[o.s.id] != null)
+      .filter((o) => ix[o.s.id] != null && !(window.mpHide && window.mpHide(o.s, off)))
       .sort((a, b) => a.rank - b.rank || a.x.date.localeCompare(b.x.date))
       .forEach((o) => {
         const k = ix[o.s.id],

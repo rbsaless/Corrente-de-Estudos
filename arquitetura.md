@@ -124,3 +124,15 @@ Página ⚙️ Configurações (tema, estilo/cor do calendário, cores das maté
 - Define: body, late, tkAdd, tkDay, tkHtml, tkKeep, tkRow, tkWk
 - Estado S: subjects
 - Usa de: contratos-feed.js(list, name, opts); core.js(addD, diff, monday); semana-historico.js(allTasks, cols, date); painel-render.js(render, title, toast); faculdade.js(done, prio)
+
+## js/modo-prova.js
+Modo Prova (deadlines). Estado `S.mp` (entra no backup junto com `S`). Fases por dias até a prova: preparação 14..8, obrigatória 7..1, dia da prova 0. Cria o **fechamento de dia** (`mpSettle`, chamado em `render` e `stkSettle`), que avalia cada dia (meta da prova, foco %, punições, prêmios). "Embrulha" `stkMin`, `stkSettle`, `idCharge`, `tStart`, `shBuy`, `plCommitQ` e `render`; bloqueios de Loja/lazer/Day Off/lockdown por clique em fase de captura. Usa `plOf`, `exams`, `contProg`, `lzCfg().led`, `chCfg().adj`, `elCfg`. Carregar antes de fantasma-risco.js. CSS em css/modo-prova.css.
+
+**Ligação com o Plano semanal (fonte única das horas = `s.pmin/s.pmax`, o campo "Tempo/semana"):**
+- Ao ativar, cada matéria de foco recebe `pmin=pmax=horas semanais` (sugeridas por `suggest()`: dias até a prova, conteúdo pendente e média de 7 dias). `m.base[sid]` guarda o piso de edição: as horas **só podem aumentar** (`weeklyFloor`, guarda em `plCommitQ` e em cliques `plx*` na fase de captura).
+- Meta do dia (`goalOf`/`needAt`): matéria da prova todo dia, nunca abaixo do piso (60 min preparação, 90 min nos 7 dias finais; `CFG.FLOOR_*`); demais matérias, semanal ÷ dias marcados. Dia cumprido = meta da prova batida + foco ≥ `m.pct`%. `m.snap[dia]` congela a meta do dia para o fechamento.
+- `syncLocks()` grava as metas diárias em `S.planLock` (o plano mostra e respeita) e sobe o piso semanal da prova na troca de fase.
+- `window.mpHide(s, off)` esconde do plano as matérias fora do foco (usado em `plSelOk`, no filtro de tarefas do `planBuild` e em `plPick`, que as lista em "Fora do foco (80/20)"). Voltam sozinhas quando o modo fecha. `mpPlanBox` e `mpRowHint` desenham a caixa e a dica no plano (plano.js). A matéria da prova tem `pdays` zerado enquanto o modo estiver vivo (`m.pd0` restaura).
+
+## audio/ + js/lostaudio.js
+Sons padrão do Terminal Lost em MP3 reais (`audio/lost-cd.mp3`, `audio/lost-amb.mp3`). `lostaudio.js` só define `window.__LSDEF` com os caminhos; os `Audio` usam `preload='none'` (lost-terminal.js), então nada baixa até o Terminal tocar.

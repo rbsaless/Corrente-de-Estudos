@@ -150,6 +150,22 @@
         ]),
       ) +
       D(
+        "🎯 Modo Prova (deadlines)",
+        P(
+          "Com uma prova a <b>14 dias ou menos</b>, o app pede para você escolher <b>até 3 matérias de foco</b> (a da prova é obrigatória) e as <b>horas por semana</b> de cada uma (ele sugere os valores pelos dias que faltam, pelo conteúdo pendente e pela sua média dos últimos 7 dias). Essas horas são o campo “Tempo/semana” do <b>Plano semanal</b>: o plano passa a mostrar só as matérias de foco (as outras ficam em “Fora do foco” e voltam depois da prova) e as horas podem ser editadas lá ou no card da tela inicial. Depois de ativado, não dá para desativar e as horas <b>só podem aumentar</b>. Se faltarem 3 dias e você não configurou, ele ativa sozinho só com a matéria da prova.",
+        ) +
+          U([
+            "<b>Preparação (14 a 8 dias):</b> pelo menos 80% do estudo do dia precisa ser nas matérias de foco. O que passar dos 20% de folga vira <b>ociosidade ×2</b> (e corta Elos). Dia sem estudar a prova: −25 Elos e Modo Castigo por 3 dias.",
+            "<b>Piso da matéria da prova:</b> todo dia, pelo menos 60 min na preparação e 90 min nos 7 dias finais (ou a meta diária das suas horas semanais, se for maior). O dia só é cumprido se você bater essa meta e mantiver o foco mínimo.",
+            "<b>Obrigatório (7 a 1 dia):</b> não cumprir a meta da prova no dia custa 150 XP, 50 Elos e dívida de estudo (o dobro do que faltou), e o mínimo do dia seguinte sobe 50%.",
+            "<b>Streak:</b> nesses dias só conta se o mínimo for batido <b>nas matérias de foco</b> (por isso o mínimo exibido sobe quando você estuda outra matéria).",
+            "<b>Restrições por faltas seguidas</b> (somem quando você cumpre o dia): 1 falta = Loja bloqueada; 2 = descanso e tickets de lazer bloqueados; 3 ou mais = cronômetro só nas matérias de foco. Nos últimos 3 dias, qualquer falha ativa o <b>Lockdown</b>: as abas Loja, Lazer, Ligas e Lost somem até você cumprir o dia.",
+            "<b>Sempre na fase obrigatória:</b> Congelamento, Day Off, Passe, Perdões e Poções não funcionam; sem empréstimo de lazer e sem correção retroativa. Day Off só depois da prova.",
+            "<b>Quem cumpre ganha:</b> ociosidade pela metade (com teto de 2h de lazer por dia), pausas +10 min ao estudar a matéria de foco, ociosidade <b>pausada</b> na véspera e no dia da prova. Dia perfeito (90% de foco e média 4,5★) devolve a ociosidade do dia, +20 Elos e XP extra. Sequências de 3, 5 e 7 dias dão Elos; com 5 dias cumpridos você ganha um Day Off pós-prova.",
+            "<b>Saída de emergência:</b> 1 vez por prova, perdoa o dia de hoje por −150 Elos, −200 XP e 2h de dívida. Não protege a streak.",
+          ]),
+      ) +
+      D(
         "💾 Dados e backup",
         U([
           "Tudo fica salvo no navegador. Use <b>Salvar</b> (baixa o backup e, se configurado em <b>☁ Nuvem</b>, guarda também no seu Google Drive) e <b>Importar backup</b> para guardar ou mover os dados.",

@@ -150,7 +150,7 @@ function plHtml() {
  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><select id="pl-ts" style="flex:1 1 120px">${A.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join("")}</select><input id="pl-tn" placeholder="Nova tarefa" maxlength="80" style="flex:2 1 150px"><input id="pl-td" type="date" value="${plRef}" style="flex:1 1 130px"><input id="pl-te" type="number" min="0" step="5" placeholder="min" style="width:64px"><button class="btn main" data-a="plxtask">+ Tarefa</button></div></div>`;
   return `<div id="tm-plano-slot" style="margin-bottom:12px"></div><div class="mgs"><h2 style="text-transform:none">🗺️ Plano</h2><p class="sub" style="margin:0">Planeje dia, semana, mês e ano aqui. Metas e tarefas ficam todas nesta página; o Plano semanal está no final.</p></div>
  <div class="pn-lay"><div class="pn-cal">${cal}${sum}</div><div class="pn-tk">${goals}${tasks}</div></div>
- <div id="pl-semanal" style="margin-top:16px">${planHtml()}${plPick()}</div>`;
+ <div id="pl-semanal" style="margin-top:16px">${typeof mpPlanBox === "function" ? mpPlanBox() : ""}${planHtml()}${plPick()}</div>`;
 }
 /* ----- escolha das matérias da semana ----- */
 function plCurSel() {
@@ -166,7 +166,9 @@ function plEnsureSel(sid) {
   if (!c.includes(sid)) S.planSel[plWk(pOff)] = c.concat(sid);
 }
 function plPick() {
-  const A = S.subjects.filter((x) => !x.arch),
+  const A0 = S.subjects.filter((x) => !x.arch),
+    A = A0.filter((x) => !(window.mpHide && window.mpHide(x, pOff))),
+    HID = A0.filter((x) => !A.includes(x)),
     P = planBuild(pOff),
     cur = plCurSel(),
     mm = {};
@@ -185,11 +187,11 @@ function plPick() {
   <label style="display:flex;align-items:center;gap:4px;font-size:.8rem;color:var(--muted)">Tempo/semana <input type="text" inputmode="text" maxlength="6" autocomplete="off" value="${q}" placeholder="--:--" data-plxq="${x.id}" style="width:78px;text-align:center;font-variant-numeric:tabular-nums" aria-label="Tempo por semana de ${esc(x.name)} (HH:MM)"></label><button class="btn" data-a="plxqok" data-sid="${x.id}" style="padding:4px 10px">OK</button>
  </div>
  <div class="tq-r" style="margin-top:8px;align-items:center"><span style="font-size:.78rem;color:var(--muted)">Dias:</span>${DIAS.map((d, n) => `<button class="tq${pd.includes(n) ? " on" : ""}" data-a="plxwd" data-sid="${x.id}" data-d="${n}" aria-pressed="${pd.includes(n)}" style="${btn}">${d}</button>`).join("")}${pd.length ? "" : '<span style="font-size:.75rem;color:var(--muted)">qualquer dia</span>'}</div>
- ${on && mm[x.id] ? `<div style="font-size:.78rem;color:var(--muted);margin-top:6px">Sugerido na semana: <b style="color:var(--ink)">${hh(mm[x.id])}</b></div>` : ""}</div>`;
+ ${on && mm[x.id] ? `<div style="font-size:.78rem;color:var(--muted);margin-top:6px">Sugerido na semana: <b style="color:var(--ink)">${hh(mm[x.id])}</b></div>` : ""}${typeof mpRowHint === "function" ? mpRowHint(x) : ""}</div>`;
   }).join("");
   return `<div class="mgs"><h2 style="text-transform:none">📚 Matérias da ${pOff ? "próxima semana" : "semana"}</h2><p class="sub" style="margin:0 0 8px">Marque as matérias que quer estudar, defina o tempo por semana (digite como 1:30, 0:05 ou 130 e toque em OK ou Enter) e os dias em que pretende estudar cada uma (sem dias marcados = qualquer dia). O plano sugerido é montado com isso, mais as tarefas pendentes, que sempre entram. Horas e dias valem para todas as semanas até você mudar.</p>
  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"><button class="btn" data-a="plxselall">Marcar todas</button><button class="btn" data-a="plxselnone">Limpar</button><button class="btn" data-a="plxselauto" title="Volta ao automático">↺ Automático</button></div>
- ${rows || '<span class="sub">Adicione matérias na aba Matérias.</span>'}</div>`;
+ ${rows || '<span class="sub">Adicione matérias na aba Matérias.</span>'}${HID.length ? `<details style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"><summary class="sub" style="cursor:pointer">Fora do foco (80/20) · ${HID.length}</summary><p class="sub" style="margin:6px 0 0;font-size:.8rem">Escondidas do plano pelo Modo Prova. Voltam sozinhas quando a prova passar: ${HID.map((x) => `<span style="color:${x.color}">● ${esc(x.name)}</span>`).join(" ")}</p></details>` : ""}</div>`;
 }
 const plFmtT = (m) => p2(Math.floor(m / 60)) + ":" + p2(Math.round(m) % 60);
 function plParseT(v) {

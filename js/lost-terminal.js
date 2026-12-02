@@ -5,7 +5,7 @@
  const GR=32000;const TR=t=>{const d=new Date(t),m0=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime(),wd=d.getDay();let T=m0,len=(wd===0?720:480)*60000;if((wd===3||wd===0)&&d.getHours()>=18){T=m0+18*36e5;len=240*60000}return{T,len}};
  const startEnd=l=>{const x=TR(Date.now()),e=x.T+x.len;l.sched=x.T;return Date.now()<e?e:Date.now()+CY};
  let ac=null,lastB=-1,failUntil=0,typing=false,cdOk=false,cdBusy=false,buf='',grShown=false;const U={},AC_={};
- const aud=k=>{if(!U[k])return null;if(!AC_[k]||AC_[k].s!==U[k]){if(AC_[k])AC_[k].pause();const a=new Audio(U[k]);a.s=U[k];if(k==='amb')a.loop=true;AC_[k]=a}return AC_[k]};
+ const aud=k=>{if(!U[k])return null;if(!AC_[k]||AC_[k].s!==U[k]){if(AC_[k])AC_[k].pause();const a=new Audio();a.preload='none';a.src=U[k];a.s=U[k];if(k==='amb')a.loop=true;AC_[k]=a}return AC_[k]};
  const stopCd=()=>{const a=AC_.cd;if(a)a.pause();cdOk=false};
  const DB=()=>new Promise((o,e)=>{const q=indexedDB.open('ls-snd',1);q.onupgradeneeded=()=>q.result.createObjectStore('s');q.onsuccess=()=>o(q.result);q.onerror=e});
  const dbR=(k,fn)=>DB().then(d=>{const t=d.transaction('s','readwrite'),st=t.objectStore('s');fn(st,k)}).catch(()=>{});
