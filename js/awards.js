@@ -99,6 +99,7 @@
   function cfg() {
     const a = (S.aw = S.aw && typeof S.aw === "object" ? S.aw : {});
     a.cer = a.cer || {};
+    a.frz = a.frz || {};
     a.res = a.res || {};
     a.seen = a.seen || {};
     if (!Array.isArray(a.gen))
@@ -122,6 +123,12 @@
     return a;
   }
   const cerDate = (Y) => cfg().cer[Y] || Y + 1 + "-01-01";
+  /* dia em que as parciais congelam: escolhido em "Configurar"; sem escolha (ou inválido), usa FRZ dias antes da cerimônia */
+  const frzDate = (Y) => {
+    const C = cerDate(Y),
+      c = cfg().frz[Y];
+    return c && c > Y + "-01-01" && c < C ? c : addK(C, -FRZ);
+  };
   const cutoff = (Y) => mnS(addK(cerDate(Y), -1), Y + "-12-31");
   const toFor = (Y) => mnS(fmt(now()), cutoff(Y));
   const first = () =>
@@ -1333,7 +1340,7 @@
       C = cerDate(Y),
       t = fmt(now()),
       cut = cutoff(Y),
-      fr = addK(C, -FRZ),
+      fr = frzDate(Y),
       gk = a.gen.join(",") + "|" + a.lang.join(",");
     if (t >= C) {
       if (!a.res[Y] || a.res[Y].v !== 4) {
@@ -2135,6 +2142,7 @@
   function cfgHtml(Y, r) {
     const a = cfg();
     return `<details class="aw-cfg"><summary>⚙️ Configurar ${Y}</summary><div class="aw-row"><label>Data da cerimônia <input type="date" id="aw-cd" data-y="${Y}" value="${cerDate(Y)}"></label><span class="sub">Os dados contam até o dia anterior.</span></div>
+ <div class="aw-row"><label>Dia que congela as parciais <input type="date" id="aw-fd" data-y="${Y}" value="${frzDate(Y)}"></label><button class="btn" data-aw="frzreset" data-y="${Y}">Padrão (${FRZ} dias antes)</button><span class="sub">A partir desse dia as parciais deixam de atualizar (suspense até a cerimônia). Tem que ser antes da cerimônia.</span></div>
  <div class="aw-row">${r.st === "final" ? `<button class="btn" data-aw="redo" data-y="${Y}">🎬 Rever cerimônia</button><button class="btn" data-aw="recalc" data-y="${Y}">♻️ Recalcular resultado</button>` : ""}</div>
  <details><summary>🧩 Atividades que não são matérias (ficam fora das categorias de matéria)</summary><div class="aw-gen">${S.subjects.map((s) => `<label><input type="checkbox" data-awgen="${s.id}"${a.gen.includes(s.id) ? " checked" : ""}> ${esc(s.name)}</label>`).join("")}</div><p class="sub">Depois de mudar, use "Recalcular" nos anos já encerrados.</p></details>
  <details><summary>🌍 Matérias que contam como idioma</summary><div class="aw-gen">${S.subjects.map((s) => `<label><input type="checkbox" data-awlang="${s.id}"${a.lang.includes(s.id) ? " checked" : ""}> ${esc(s.name)}</label>`).join("")}</div></details></details>`;
@@ -2376,6 +2384,11 @@
       cfg().seen[Y] = 1;
       save();
       awCer = null;
+    } else if (a === "frzreset") {
+      delete cfg().frz[Y];
+      clr();
+      save();
+      toast("Congelamento de " + Y + " voltou ao padrão.");
     } else if (a === "recalc") {
       if (
         !confirm(
@@ -2404,6 +2417,19 @@
       save();
       render();
       toast("Data da cerimônia de " + Y + " atualizada.");
+    } else if (t.id === "aw-fd") {
+      const Y = +t.dataset.y,
+        a = cfg();
+      if (t.value && t.value > Y + "-01-01" && t.value < cerDate(Y)) {
+        a.frz[Y] = t.value;
+        toast("Parciais de " + Y + " congelam em " + bd(t.value) + ".");
+      } else {
+        delete a.frz[Y];
+        toast("Dia inválido: precisa ser antes da cerimônia. Voltei ao padrão.");
+      }
+      clr();
+      save();
+      render();
     } else if (t.dataset && t.dataset.awlang) {
       const a = cfg(),
         id = t.dataset.awlang;
