@@ -692,6 +692,9 @@ document.addEventListener("click", (e) => {
     drawTm();
     toast("O app vai perguntar a tarefa ao iniciar.");
   } else if (a === "tpause") tpause();
+  else if (a === "thold") tHold();
+  else if (a === "tresume") tResume();
+  else if (a === "tstoph") tStopHeld();
   else if (a === "tnext") {
     const B = S.brk;
     if (B && S.subjects.some((x) => x.id === B.sid)) {
@@ -1233,10 +1236,14 @@ function drawTm() {
     return;
   }
   el.hidden = false;
-  el.innerHTML = `<span aria-hidden="true">⏱</span><select id="tm-s" aria-label="Matéria do cronômetro"${T ? " disabled" : ""}>${A.map((s) => `<option value="${s.id}"${s.id === (T ? T.sid : tmSel) ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select><span class="clk" id="clk">${clk()}</span>${T && T.tid ? tkName(T) : ""}${T && T.unp ? '<span class="tbadge">🚫 Fora do plano: conta como ocioso</span>' : ""}${T && T.tech ? `<span class="tbadge">${TECH[T.tech.id].i} ${TECH[T.tech.id].n} ${T.tech.f}/${T.tech.b} · <span class="tbrk" id="trem">${remTxt()}</span></span>` : ""}${!T && S.brk ? `<span class="tbadge" id="tbrkw">${brkHtml()}</span><button class="btn main" data-a="tnext">▶ Próximo bloco</button><button class="ghost" data-a="tskip">Pular pausa</button>` : ""}${!T ? `<select id="tm-tech" aria-label="Técnica de estudo" title="Técnica de estudo">${techOpts()}</select>` : ""}${T ? '<button class="btn main" data-a="tpause">⏸ Pausar e salvar</button>' : `<button class="btn main" data-a="tplay">▶ ${tmLast ? "Retomar (novo bloco)" : "Iniciar"}</button>${S.tmPref === "none" ? '<button class="ghost" data-a="tpref">Perguntar a tarefa</button>' : '<button class="ghost" data-a="tplay0" title="Iniciar sem escolher tarefa">⚡ Sem tarefa</button>'} <label style="display:inline-flex;align-items:center;gap:6px;font-size:.85rem;cursor:pointer;color:var(--muted)" title="Exige cumprir 80% da meta de tempo para evitar perda de lazer"><input type="checkbox" id="tm-ton" ${S.cf && S.cf.allOrNothing ? "checked" : ""}> ⚡ Tudo ou Nada</label>`}`;
+  el.innerHTML = `<span aria-hidden="true">⏱</span><select id="tm-s" aria-label="Matéria do cronômetro"${T || S.tpz ? " disabled" : ""}>${A.map((s) => `<option value="${s.id}"${s.id === (T ? T.sid : S.tpz ? S.tpz.T.sid : tmSel) ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select><span class="clk" id="clk">${clk()}</span>${T && T.tid ? tkName(T) : ""}${T && T.unp ? '<span class="tbadge">🚫 Fora do plano: conta como ocioso</span>' : ""}${T && T.tech ? `<span class="tbadge">${TECH[T.tech.id].i} ${TECH[T.tech.id].n} ${T.tech.f}/${T.tech.b} · <span class="tbrk" id="trem">${remTxt()}</span></span>` : ""}${!T && S.brk ? `<span class="tbadge" id="tbrkw">${brkHtml()}</span><button class="btn main" data-a="tnext">▶ Próximo bloco</button><button class="ghost" data-a="tskip">Pular pausa</button>` : ""}${!T && !S.tpz ? `<select id="tm-tech" aria-label="Técnica de estudo" title="Técnica de estudo">${techOpts()}</select>` : ""}${S.tpz ? `<span class="tbadge">⏸ Pausado · salva sozinho em <span class="tbrk" id="tpzrem">${tpzRem()}</span></span><button class="btn main" data-a="tresume">▶ Continuar</button><button class="btn" data-a="tstoph">⏹ Parar e Salvar</button>` : T ? `${T.tech ? "" : '<button class="btn main" data-a="thold" title="Descanso de 5 min só se você completar 25 min de foco desde o início ou desde o último retorno; senão, salva o bloco.">⏸ Pausar</button>'}<button class="${T.tech ? "btn main" : "btn"}" data-a="tpause">⏹ Parar e Salvar</button>` : `<button class="btn main" data-a="tplay">▶ ${tmLast ? "Retomar (novo bloco)" : "Iniciar"}</button>${S.tmPref === "none" ? '<button class="ghost" data-a="tpref">Perguntar a tarefa</button>' : '<button class="ghost" data-a="tplay0" title="Iniciar sem escolher tarefa">⚡ Sem tarefa</button>'} <label style="display:inline-flex;align-items:center;gap:6px;font-size:.85rem;cursor:pointer;color:var(--muted)" title="Exige cumprir 80% da meta de tempo para evitar perda de lazer"><input type="checkbox" id="tm-ton" ${S.cf && S.cf.allOrNothing ? "checked" : ""}> ⚡ Tudo ou Nada</label>`}`;
 }
 const clk = () => {
-  const t = S.timer ? Math.floor((Date.now() - S.timer.start + (S.timer.off || 0)) / 1e3) : tmLast;
+  const t = S.timer
+    ? Math.floor((Date.now() - S.timer.start + (S.timer.off || 0)) / 1e3)
+    : S.tpz
+      ? Math.floor((S.tpz.at - S.tpz.T.start + (S.tpz.T.off || 0)) / 1e3)
+      : tmLast;
   return (
     p2(Math.floor(t / 3600)) +
     ":" +
@@ -1352,6 +1359,58 @@ document.addEventListener("change", (e) => {
     );
   }
 });
+
+/* Pausa do cronômetro "sem técnica": congela o bloco; se não continuar em 5 min, salva sozinho */
+const TPZ_MS = 5 * 6e4;
+const TPZ_BLOCK = 25 * 6e4; /* foco mínimo (desde o último retorno) para ganhar os 5 min de descanso */
+const tpzRem = () => (S.tpz ? mmss(S.tpz.at + TPZ_MS - Date.now()) : "");
+function tHold() {
+  const T = S.timer;
+  if (!T || T.tech) return;
+  const at = Date.now(),
+    el = at - T.start + (T.off || 0);
+  if (el - (T.cp || 0) < TPZ_BLOCK) {
+    toast("Pausa só vale após 25 min de foco seguidos: o bloco foi salvo.");
+    tpause();
+    return;
+  }
+  S.tpz = { T, at };
+  S.timer = null;
+  if (T.unp) idTick(true);
+  else idSet(at);
+  save();
+  drawTm();
+}
+function tResume() {
+  const P = S.tpz;
+  if (!P) return;
+  idStudy();
+  P.T.cp = P.at - P.T.start + (P.T.off || 0);
+  P.T.start += Date.now() - P.at;
+  S.timer = P.T;
+  S.tpz = null;
+  save();
+  drawTm();
+}
+function tStopHeld() {
+  const P = S.tpz;
+  if (!P) return;
+  S.tpz = null;
+  S.timer = P.T;
+  tpause(P.at);
+}
+function tpzTick() {
+  const P = S.tpz;
+  if (!P) return;
+  if (Date.now() - P.at >= TPZ_MS) {
+    tStopHeld();
+    return;
+  }
+  const r = $("#tpzrem");
+  if (r) r.textContent = tpzRem();
+}
+setInterval(tpzTick, 1000);
+setTimeout(tpzTick, 300);
 
 function tpause(endAt) {
   const u = S.timer && S.timer.unp,
