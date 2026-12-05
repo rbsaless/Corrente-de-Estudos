@@ -1236,7 +1236,7 @@ function drawTm() {
     return;
   }
   el.hidden = false;
-  el.innerHTML = `<span aria-hidden="true">⏱</span><select id="tm-s" aria-label="Matéria do cronômetro"${T || S.tpz ? " disabled" : ""}>${A.map((s) => `<option value="${s.id}"${s.id === (T ? T.sid : S.tpz ? S.tpz.T.sid : tmSel) ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select><span class="clk" id="clk">${clk()}</span>${T && T.tid ? tkName(T) : ""}${T && T.unp ? '<span class="tbadge">🚫 Fora do plano: conta como ocioso</span>' : ""}${T && T.hp ? `<span class="tbadge" title="Estude 10 min após a pausa para o bloco ficar contínuo. Se parar antes, vira 2 sessões e a pausa conta como ociosidade.">☕ Pausa em validação: <span class="tbrk" id="thprem">${hpRem()}</span></span>` : ""}${T && T.tech ? `<span class="tbadge">${TECH[T.tech.id].i} ${TECH[T.tech.id].n} ${T.tech.f}/${T.tech.b} · <span class="tbrk" id="trem">${remTxt()}</span></span>` : ""}${!T && S.brk ? `<span class="tbadge" id="tbrkw">${brkHtml()}</span><button class="btn main" data-a="tnext">▶ Próximo bloco</button><button class="ghost" data-a="tskip">Pular pausa</button>` : ""}${!T && !S.tpz ? `<select id="tm-tech" aria-label="Técnica de estudo" title="Técnica de estudo">${techOpts()}</select>` : ""}${S.tpz ? `<span class="tbadge">⏸ Pausado · salva sozinho em <span class="tbrk" id="tpzrem">${tpzRem()}</span></span><button class="btn main" data-a="tresume">▶ Continuar</button><button class="btn" data-a="tstoph">⏹ Parar e Salvar</button>` : T ? `${T.tech ? "" : '<button class="btn main" data-a="thold" title="Descanso de 5 min só se você completar 25 min de foco desde o início ou desde o último retorno; senão, salva o bloco.">⏸ Pausar</button>'}<button class="${T.tech ? "btn main" : "btn"}" data-a="tpause">⏹ Parar e Salvar</button>` : `<button class="btn main" data-a="tplay">▶ ${tmLast ? "Retomar (novo bloco)" : "Iniciar"}</button>${S.tmPref === "none" ? '<button class="ghost" data-a="tpref">Perguntar a tarefa</button>' : '<button class="ghost" data-a="tplay0" title="Iniciar sem escolher tarefa">⚡ Sem tarefa</button>'} <label style="display:inline-flex;align-items:center;gap:6px;font-size:.85rem;cursor:pointer;color:var(--muted)" title="Exige cumprir 80% da meta de tempo para evitar perda de lazer"><input type="checkbox" id="tm-ton" ${S.cf && S.cf.allOrNothing ? "checked" : ""}> ⚡ Tudo ou Nada</label>`}`;
+  el.innerHTML = `<span aria-hidden="true">⏱</span><select id="tm-s" aria-label="Matéria do cronômetro"${T || S.tpz ? " disabled" : ""}>${A.map((s) => `<option value="${s.id}"${s.id === (T ? T.sid : S.tpz ? S.tpz.T.sid : tmSel) ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select><span class="clk" id="clk">${clk()}</span>${T && T.tid ? tkName(T) : ""}${T && T.unp ? '<span class="tbadge">🚫 Fora do plano: conta como ocioso</span>' : ""}${T && T.hp ? `<span class="tbadge" title="Estude 10 min após a pausa para o bloco ficar contínuo. Se parar antes, vira 2 sessões e a pausa conta como ociosidade.">☕ Pausa em validação: <span class="tbrk" id="thprem">${hpRem()}</span></span>` : ""}${T && T.tech ? `<span class="tbadge">${TECH[T.tech.id].i} ${TECH[T.tech.id].n} ${T.tech.f}/${T.tech.b} · <span class="tbrk" id="trem">${remTxt()}</span></span>` : ""}${!T && S.brk ? `<span class="tbadge" id="tbrkw">${brkHtml()}</span><button class="btn main" data-a="tnext">▶ Próximo bloco</button><button class="ghost" data-a="tskip">Pular pausa</button>` : ""}${!T && !S.tpz ? `<select id="tm-tech" aria-label="Técnica de estudo" title="Técnica de estudo">${techOpts()}</select>` : ""}${S.tpz ? `<span class="tbadge">⏸ Pausado · salva sozinho em <span class="tbrk" id="tpzrem">${tpzRem()}</span></span><button class="btn main" data-a="tresume">▶ Continuar</button><button class="btn" data-a="tstoph">⏹ Parar e Salvar</button>` : T ? `${T.tech ? "" : '<button class="btn main" data-a="thold" title="Ganha 5 min de pausa a cada 25 min estudados (acumula se você não pausar). Com menos de 25 min, salva o bloco. Depois de voltar, estude 10 min para a pausa valer.">⏸ Pausar</button>'}<button class="${T.tech ? "btn main" : "btn"}" data-a="tpause">⏹ Parar e Salvar</button>` : `<button class="btn main" data-a="tplay">▶ ${tmLast ? "Retomar (novo bloco)" : "Iniciar"}</button>${S.tmPref === "none" ? '<button class="ghost" data-a="tpref">Perguntar a tarefa</button>' : '<button class="ghost" data-a="tplay0" title="Iniciar sem escolher tarefa">⚡ Sem tarefa</button>'} <label style="display:inline-flex;align-items:center;gap:6px;font-size:.85rem;cursor:pointer;color:var(--muted)" title="Exige cumprir 80% da meta de tempo para evitar perda de lazer"><input type="checkbox" id="tm-ton" ${S.cf && S.cf.allOrNothing ? "checked" : ""}> ⚡ Tudo ou Nada</label>`}`;
 }
 const clk = () => {
   const t = S.timer
@@ -1374,23 +1374,30 @@ document.addEventListener("change", (e) => {
 });
 
 /* Pausa do cronômetro "sem técnica": congela o bloco; se não continuar em 5 min, salva sozinho */
-const TPZ_MS = 5 * 6e4;
-const TPZ_BLOCK = 25 * 6e4; /* foco mínimo (desde o último retorno) para ganhar os 5 min de descanso */
+const TPZ_MS = 5 * 6e4; /* pausa ganha a cada bloco de foco completo */
+const TPZ_BLOCK = 25 * 6e4; /* a cada 25 min estudados (no total do bloco) ganha-se 5 min de pausa; acumula, sem teto */
+/* crédito de pausa = 5 min × blocos de 25 min completos estudados − pausa já usada (T.pu). Menos de 25 min não ganha nada. */
+const tpzCredit = (T, at) => Math.max(0, Math.floor((at - T.start + (T.off || 0)) / TPZ_BLOCK) * TPZ_MS - (T.pu || 0));
 var TPZ_VALID = 10 * 6e4; /* estudo mínimo após a volta da pausa para o bloco ficar contínuo (sem isso: 2 sessões + 5 min ocioso) */
 const hpRem = () => (S.timer && S.timer.hp ? mmss(S.timer.hp.rs + TPZ_VALID - Date.now()) : "");
-const tpzRem = () => (S.tpz ? mmss(S.tpz.at + TPZ_MS - Date.now()) : "");
+const tpzRem = () => (S.tpz ? mmss(S.tpz.at + (S.tpz.cr || TPZ_MS) - Date.now()) : "");
 function tHold() {
   const T = S.timer;
   if (!T || T.tech) return;
   const at = Date.now(),
-    el = at - T.start + (T.off || 0);
-  if (el - (T.cp || 0) < TPZ_BLOCK) {
-    toast("Pausa só vale após 25 min de foco seguidos: o bloco foi salvo.");
+    cr = tpzCredit(T, at);
+  if (T.hp && at - T.hp.rs < TPZ_VALID) {
+    /* pausa anterior ainda em validação (10 min após a volta): não deixa pausar de novo, e o cronômetro segue */
+    toast("Estude 10 min após a volta da pausa para poder pausar de novo (faltam " + hpRem() + ").");
+    return;
+  }
+  if (cr < 6e4) {
+    toast("Sem pausa disponível: cada 25 min estudados dão 5 min de pausa. O bloco foi salvo.");
     tpause();
     return;
   }
   if (T.unp) idTick(true); /* fecha a cobrança do estudo fora do plano antes de congelar */
-  S.tpz = { T, at };
+  S.tpz = { T, at, cr };
   S.timer = null;
   if (!T.unp) idSet(at);
   save();
@@ -1403,7 +1410,8 @@ function tResume() {
   const rs = Date.now();
   if (!P.T.r0) P.T.r0 = P.T.start; /* início real (antes de qualquer pausa) */
   P.T.ps = P.T.ps || [];
-  if (P.T.hp) P.T.ps.push([P.T.hp.at, P.T.hp.rs]); /* pausa anterior já validada (passou de 25 min) */
+  if (P.T.hp) P.T.ps.push([P.T.hp.at, P.T.hp.rs]); /* pausa anterior já validada (passou de 10 min após a volta) */
+  P.T.pu = (P.T.pu || 0) + Math.min(rs - P.at, P.cr || TPZ_MS); /* pausa usada: o que sobrou do crédito fica guardado */
   P.T.cp = P.at - P.T.start + (P.T.off || 0);
   /* pausa em validação: só vira bloco contínuo se estudar TPZ_VALID min após a volta */
   P.T.hp = { s0: P.T.start, at: P.at, rs };
@@ -1423,7 +1431,7 @@ function tStopHeld() {
 function tpzTick() {
   const P = S.tpz;
   if (!P) return;
-  if (Date.now() - P.at >= TPZ_MS) {
+  if (Date.now() - P.at >= (P.cr || TPZ_MS)) {
     tStopHeld();
     return;
   }
