@@ -246,7 +246,7 @@ function studyDetail(sid, k, i) {
       (q) => +new Date(q[0]) === +z.oa && +new Date(q[1]) === +z.ob,
     );
     const seAt = `data-sid='${sid}' data-ma='${+z.oa}' data-mb='${+z.ob}' data-k='${k}' data-i='${i}'`;
-    body = `<p class='sub' style='margin:0'>${esc(s.name)} · ${bd(fmt(z.oa))} · ${hm(z.oa)}–${hm(z.ob)} · ${hh(m)}</p><h3>O que estudei</h3>${L.length ? ul(L.map(lgLine)) : `<p class='sub' style='margin:0'>Sem anotação do que foi estudado nesta sessão.</p>`}${(() => {
+    body = `<p class='sub' style='margin:0'>${esc(s.name)} · ${bd(fmt(z.oa))} · ${hm(sx0 ? sesRa(sx0) : z.oa)}–${hm(z.ob)} · ${hh(m)}${sx0 && pausaTxt(sx0) ? " estudadas</p><p class='sub' style='margin:0;font-size:.85rem'>☕ " + pausaTxt(sx0) + ": " + pausaHrs(sx0) : ""}</p><h3>O que estudei</h3>${L.length ? ul(L.map(lgLine)) : `<p class='sub' style='margin:0'>Sem anotação do que foi estudado nesta sessão.</p>`}${(() => {
       const sx = (s.sessions || []).find(
         (q) => +new Date(q[0]) === +z.oa && +new Date(q[1]) === +z.ob,
       );
@@ -643,7 +643,7 @@ function detail(id) {
     .slice(0, 30)
     .map(([k, m]) => {
       const L = (bl[k] || []).sort((x, y) => x.a - y.a);
-      return `<li>${bd(k)}${m ? ` · ${m} min` : ""}${L.length ? ` · ${L.length} bloco${pl(L.length)}: ${L.map((x) => hm(x.a) + "–" + hm(x.b)).join(", ")}` : ""}</li>`;
+      return `<li>${bd(k)}${m ? ` · ${m} min` : ""}${L.length ? ` · ${L.length} bloco${pl(L.length)}: ${L.map((x) => hm(x.ra) + "–" + hm(x.b) + (sesPs(x.q).length ? " ☕" + sesPs(x.q).length : "")).join(", ")}` : ""}</li>`;
     })
     .join("");
   $("#dlBody").style.setProperty("--c", s.color);
@@ -1236,7 +1236,7 @@ function drawTm() {
     return;
   }
   el.hidden = false;
-  el.innerHTML = `<span aria-hidden="true">⏱</span><select id="tm-s" aria-label="Matéria do cronômetro"${T || S.tpz ? " disabled" : ""}>${A.map((s) => `<option value="${s.id}"${s.id === (T ? T.sid : S.tpz ? S.tpz.T.sid : tmSel) ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select><span class="clk" id="clk">${clk()}</span>${T && T.tid ? tkName(T) : ""}${T && T.unp ? '<span class="tbadge">🚫 Fora do plano: conta como ocioso</span>' : ""}${T && T.tech ? `<span class="tbadge">${TECH[T.tech.id].i} ${TECH[T.tech.id].n} ${T.tech.f}/${T.tech.b} · <span class="tbrk" id="trem">${remTxt()}</span></span>` : ""}${!T && S.brk ? `<span class="tbadge" id="tbrkw">${brkHtml()}</span><button class="btn main" data-a="tnext">▶ Próximo bloco</button><button class="ghost" data-a="tskip">Pular pausa</button>` : ""}${!T && !S.tpz ? `<select id="tm-tech" aria-label="Técnica de estudo" title="Técnica de estudo">${techOpts()}</select>` : ""}${S.tpz ? `<span class="tbadge">⏸ Pausado · salva sozinho em <span class="tbrk" id="tpzrem">${tpzRem()}</span></span><button class="btn main" data-a="tresume">▶ Continuar</button><button class="btn" data-a="tstoph">⏹ Parar e Salvar</button>` : T ? `${T.tech ? "" : '<button class="btn main" data-a="thold" title="Descanso de 5 min só se você completar 25 min de foco desde o início ou desde o último retorno; senão, salva o bloco.">⏸ Pausar</button>'}<button class="${T.tech ? "btn main" : "btn"}" data-a="tpause">⏹ Parar e Salvar</button>` : `<button class="btn main" data-a="tplay">▶ ${tmLast ? "Retomar (novo bloco)" : "Iniciar"}</button>${S.tmPref === "none" ? '<button class="ghost" data-a="tpref">Perguntar a tarefa</button>' : '<button class="ghost" data-a="tplay0" title="Iniciar sem escolher tarefa">⚡ Sem tarefa</button>'} <label style="display:inline-flex;align-items:center;gap:6px;font-size:.85rem;cursor:pointer;color:var(--muted)" title="Exige cumprir 80% da meta de tempo para evitar perda de lazer"><input type="checkbox" id="tm-ton" ${S.cf && S.cf.allOrNothing ? "checked" : ""}> ⚡ Tudo ou Nada</label>`}`;
+  el.innerHTML = `<span aria-hidden="true">⏱</span><select id="tm-s" aria-label="Matéria do cronômetro"${T || S.tpz ? " disabled" : ""}>${A.map((s) => `<option value="${s.id}"${s.id === (T ? T.sid : S.tpz ? S.tpz.T.sid : tmSel) ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select><span class="clk" id="clk">${clk()}</span>${T && T.tid ? tkName(T) : ""}${T && T.unp ? '<span class="tbadge">🚫 Fora do plano: conta como ocioso</span>' : ""}${T && T.hp ? `<span class="tbadge" title="Estude 10 min após a pausa para o bloco ficar contínuo. Se parar antes, vira 2 sessões e a pausa conta como ociosidade.">☕ Pausa em validação: <span class="tbrk" id="thprem">${hpRem()}</span></span>` : ""}${T && T.tech ? `<span class="tbadge">${TECH[T.tech.id].i} ${TECH[T.tech.id].n} ${T.tech.f}/${T.tech.b} · <span class="tbrk" id="trem">${remTxt()}</span></span>` : ""}${!T && S.brk ? `<span class="tbadge" id="tbrkw">${brkHtml()}</span><button class="btn main" data-a="tnext">▶ Próximo bloco</button><button class="ghost" data-a="tskip">Pular pausa</button>` : ""}${!T && !S.tpz ? `<select id="tm-tech" aria-label="Técnica de estudo" title="Técnica de estudo">${techOpts()}</select>` : ""}${S.tpz ? `<span class="tbadge">⏸ Pausado · salva sozinho em <span class="tbrk" id="tpzrem">${tpzRem()}</span></span><button class="btn main" data-a="tresume">▶ Continuar</button><button class="btn" data-a="tstoph">⏹ Parar e Salvar</button>` : T ? `${T.tech ? "" : '<button class="btn main" data-a="thold" title="Descanso de 5 min só se você completar 25 min de foco desde o início ou desde o último retorno; senão, salva o bloco.">⏸ Pausar</button>'}<button class="${T.tech ? "btn main" : "btn"}" data-a="tpause">⏹ Parar e Salvar</button>` : `<button class="btn main" data-a="tplay">▶ ${tmLast ? "Retomar (novo bloco)" : "Iniciar"}</button>${S.tmPref === "none" ? '<button class="ghost" data-a="tpref">Perguntar a tarefa</button>' : '<button class="ghost" data-a="tplay0" title="Iniciar sem escolher tarefa">⚡ Sem tarefa</button>'} <label style="display:inline-flex;align-items:center;gap:6px;font-size:.85rem;cursor:pointer;color:var(--muted)" title="Exige cumprir 80% da meta de tempo para evitar perda de lazer"><input type="checkbox" id="tm-ton" ${S.cf && S.cf.allOrNothing ? "checked" : ""}> ⚡ Tudo ou Nada</label>`}`;
 }
 const clk = () => {
   const t = S.timer
@@ -1286,6 +1286,19 @@ function techTick() {
     B = S.brk,
     r = $("#trem");
   if (r && T) r.textContent = remTxt();
+  if (T && T.hp) {
+    if (Date.now() - T.hp.rs >= TPZ_VALID) {
+      T.ps = T.ps || [];
+      T.ps.push([T.hp.at, T.hp.rs]); /* pausa validada: vira "pausa programada" no histórico */
+      T.hp = null;
+      save();
+      drawTm();
+      toast("☕ Pausa validada: o bloco continua como uma sessão só (a pausa é ignorada).");
+    } else {
+      const h = $("#thprem");
+      if (h) h.textContent = hpRem();
+    }
+  }
   if (T && T.chain && T.chain.pend && Date.now() - T.start >= 10 * 6e4) {
     const pd = T.chain.pend, sj = S.subjects.find((x) => x.id === T.sid);
     T.chain.pend = null;
@@ -1363,6 +1376,8 @@ document.addEventListener("change", (e) => {
 /* Pausa do cronômetro "sem técnica": congela o bloco; se não continuar em 5 min, salva sozinho */
 const TPZ_MS = 5 * 6e4;
 const TPZ_BLOCK = 25 * 6e4; /* foco mínimo (desde o último retorno) para ganhar os 5 min de descanso */
+var TPZ_VALID = 10 * 6e4; /* estudo mínimo após a volta da pausa para o bloco ficar contínuo (sem isso: 2 sessões + 5 min ocioso) */
+const hpRem = () => (S.timer && S.timer.hp ? mmss(S.timer.hp.rs + TPZ_VALID - Date.now()) : "");
 const tpzRem = () => (S.tpz ? mmss(S.tpz.at + TPZ_MS - Date.now()) : "");
 function tHold() {
   const T = S.timer;
@@ -1374,10 +1389,10 @@ function tHold() {
     tpause();
     return;
   }
+  if (T.unp) idTick(true); /* fecha a cobrança do estudo fora do plano antes de congelar */
   S.tpz = { T, at };
   S.timer = null;
-  if (T.unp) idTick(true);
-  else idSet(at);
+  if (!T.unp) idSet(at);
   save();
   drawTm();
 }
@@ -1385,8 +1400,14 @@ function tResume() {
   const P = S.tpz;
   if (!P) return;
   idStudy();
+  const rs = Date.now();
+  if (!P.T.r0) P.T.r0 = P.T.start; /* início real (antes de qualquer pausa) */
+  P.T.ps = P.T.ps || [];
+  if (P.T.hp) P.T.ps.push([P.T.hp.at, P.T.hp.rs]); /* pausa anterior já validada (passou de 25 min) */
   P.T.cp = P.at - P.T.start + (P.T.off || 0);
-  P.T.start += Date.now() - P.at;
+  /* pausa em validação: só vira bloco contínuo se estudar TPZ_VALID min após a volta */
+  P.T.hp = { s0: P.T.start, at: P.at, rs };
+  P.T.start += rs - P.at;
   S.timer = P.T;
   S.tpz = null;
   save();
@@ -1426,6 +1447,14 @@ function tpause0(endAt) {
     a = new Date(T.start),
     b = new Date(e);
   S.timer = null;
+  const hp = T.hp,
+    split = !!(hp && !T.tech && !T.chain && s && hp.at > hp.s0 && e - hp.rs < TPZ_VALID);
+  if (split) {
+    /* parou antes de 10 min após a pausa: os 5 min viram ociosidade e as duas partes viram sessões separadas */
+    try {
+      if (idCfg().on) idCharge(hp.at, hp.rs);
+    } catch (er) {}
+  }
   const pd = T.chain && T.chain.pend;
   if (pd && pd.m > 0 && !T.unp) {
     try {
@@ -1440,7 +1469,6 @@ function tpause0(endAt) {
       ses[0] = iso(new Date(ch.first));
       if (ch.pend) ses[1] = iso(new Date(e - ch.pend.m * 6e4));
     }
-    s.sessions.push(ses);
     const add = (d, m) => {
       s.days[fmt(d)] = (s.days[fmt(d)] || 0) + Math.round(m);
       if (T.unp) {
@@ -1448,13 +1476,30 @@ function tpause0(endAt) {
         s.du[fmt(d)] = (s.du[fmt(d)] || 0) + Math.round(m);
       }
     };
-    let c = a;
-    while (fmt(c) < fmt(b)) {
-      const n = new Date(c.getFullYear(), c.getMonth(), c.getDate() + 1);
-      add(c, (n - c) / 6e4);
-      c = n;
+    const addRange = (a0, b0) => {
+      let c = a0;
+      while (fmt(c) < fmt(b0)) {
+        const n = new Date(c.getFullYear(), c.getMonth(), c.getDate() + 1);
+        add(c, (n - c) / 6e4);
+        c = n;
+      }
+      add(c, (b0 - c) / 6e4);
+    };
+    if (split) {
+      const a1 = new Date(hp.s0), b1 = new Date(hp.at), a2 = new Date(hp.rs), t0 = Date.now();
+      const s1 = [iso(a1), iso(b1), T.unp ? 1 : 0, t0];
+      if (T.r0 && T.ps && T.ps.length) s1[4] = { r: T.r0, p: T.ps.slice() }; /* pausas anteriores (validadas) */
+      s.sessions.push(s1, [iso(a2), iso(b), T.unp ? 1 : 0, t0 + 1]);
+      addRange(a1, b1);
+      addRange(a2, b);
+      S.nt = (S.nt || 0) + 1; /* conta 2 blocos (o +1 padrão vem abaixo) */
+    } else {
+      const ps = (T.ps || []).slice();
+      if (hp && !T.tech && !T.chain) ps.push([hp.at, hp.rs]); /* pausa pendente que já passou de 10 min */
+      if (ps.length && T.r0 && !T.tech && !T.chain) ses[4] = { r: T.r0, p: ps };
+      s.sessions.push(ses);
+      addRange(a, b);
     }
-    add(c, (b - c) / 6e4);
   }
   const tk = T.tid && s && (s.topics || []).find((x) => x.id === T.tid);
   if (tk)
@@ -1614,12 +1659,12 @@ function records(q) {
     night = new Set();
   ev.forEach((x) => {
     const k = fmt(x.a),
-      h = x.a.getHours();
+      h = x.ra.getHours();
     if (!top || mins(x) > mins(top)) top = x;
     if (h >= 4 && h < 6) early.add(k);
     if (h < 4) night.add(k);
     (hr[h] = hr[h] || new Set()).add(k);
-    if (!first[k] || x.a < first[k]) first[k] = x.a;
+    if (!first[k] || x.ra < first[k]) first[k] = x.ra;
     const g = x.s.id + k,
       o = (grp[g] = grp[g] || { n: 0, m: 0, a: x.a, b: x.b });
     o.n++;
@@ -2162,7 +2207,7 @@ function records(q) {
     keep(
       "focus",
       mins(top),
-      esc(top.s.name) + ", " + bd(fmt(top.a)),
+      esc(top.s.name) + ", " + bd(fmt(top.a)) + (pausaTxt(top.q) ? " · ☕ " + pausaTxt(top.q) : ""),
       "foco absoluto",
       () => foc(top),
     );

@@ -20,7 +20,15 @@ function gstreak(){const {std,days}=stkSets();let d=now();if(!days.has(fmt(d)))d
  let b=0,r=0,p=null;[...days].sort().forEach(k=>{r=p&&fmt(addD(parse(p),1))===k?(std.has(k)?r+1:r):(std.has(k)?1:0);p=k;if(r>b)b=r});const h=S.rec&&S.rec.gstreak?S.rec.gstreak.v:0;return{c,b:Math.max(b,h,c)}}
 function best(s){const k=Object.keys(s.days).sort();let b=0,c=0,prev=null;for(const x of k){c=prev&&fmt(addD(prev,1))===x?c+1:1;prev=parse(x);b=Math.max(b,c)}return b}
 function weekCount(s,start){let c=0;for(let i=0;i<7;i++)if(fmt(addD(start,i)) in s.days)c++;return c}
-const SS=s=>(s.sessions||[]).map(([a,b])=>({a:new Date(a),b:new Date(b),s}));
+/* Pausas programadas (cronômetro sem técnica): q[4]={r:início real(ms),p:[[ini,fim](ms)]}.
+   q[0]/q[1] continuam sendo o intervalo CONTADO (início deslocado pelas pausas), então duração e totais não mudam. */
+const sesX=q=>{const e=q&&q[4];return e&&e.r&&Array.isArray(e.p)&&e.p.length?e:null};
+const sesRa=q=>new Date(sesX(q)?sesX(q).r:q[0]);
+const sesPs=q=>sesX(q)?sesX(q).p.map(([x,y])=>[+x,+y]):[];
+const sesIv=q=>{const b=+new Date(q[1]),e=sesX(q);if(!e)return[[+new Date(q[0]),b]];let c=+e.r;const o=[];e.p.forEach(([x,y])=>{if(x>c)o.push([c,+x]);c=+y});if(b>c)o.push([c,b]);return o};
+const pausaTxt=q=>{const P=sesPs(q);if(!P.length)return'';const m=P.reduce((a,[x,y])=>a+(y-x)/6e4,0);return P.length+' pausa'+(P.length>1?'s':'')+' programada'+(P.length>1?'s':'')+' ('+hh(m)+')'};
+const pausaHrs=q=>sesPs(q).map(([x,y])=>{const a=new Date(x),b=new Date(y);return p2(a.getHours())+':'+p2(a.getMinutes())+'–'+p2(b.getHours())+':'+p2(b.getMinutes())}).join(', ');
+const SS=s=>(s.sessions||[]).map(q=>({a:new Date(q[0]),b:new Date(q[1]),s,q,ra:sesRa(q),iv:sesIv(q)}));
 const mins=x=>(x.b-x.a)/6e4,hm=d=>p2(d.getHours())+':'+p2(d.getMinutes());
 const iso=d=>fmt(d)+'T'+p2(d.getHours())+':'+p2(d.getMinutes())+':'+p2(d.getSeconds());
 const hh=m=>{m=Math.round(m);return m>=60?Math.floor(m/60)+'h'+p2(m%60):m+' min'};

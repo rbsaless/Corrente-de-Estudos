@@ -471,14 +471,26 @@
     );
     S.subjects.forEach((s) =>
       (s.sessions || []).forEach((q) => {
-        if (!q[2])
-          add(+new Date(q[0]), +new Date(q[1]), "st", {
-            nm: s.name || s.n || "",
-          });
+        if (!q[2]) {
+          sesIv(q).forEach(([x, y]) => add(x, y, "st", { nm: s.name || s.n || "" }));
+          sesPs(q).forEach(([x, y]) => add(x, y, "pp", { nm: s.name || s.n || "" }));
+        }
       }),
     );
-    if (S.timer && !S.timer.unp)
-      add(S.timer.start, Date.now(), "st", { nm: "em andamento" });
+    if (S.timer && !S.timer.unp) {
+      const T = S.timer,
+        PP = (T.ps || []).slice();
+      if (T.hp) PP.push([T.hp.at, T.hp.rs]);
+      if (T.r0 && PP.length) {
+        let c = T.r0;
+        PP.forEach(([x, y]) => {
+          add(c, x, "st", { nm: "em andamento" });
+          add(x, y, "pp", { nm: "em andamento" });
+          c = y;
+        });
+        add(c, Date.now(), "st", { nm: "em andamento" });
+      } else add(T.start, Date.now(), "st", { nm: "em andamento" });
+    }
     lzCfg().led.forEach((x) => {
       if (x.type === "use" && x.min < 0)
         add(x.t + x.min * 6e4, x.t, "uz", { lz: -x.min, note: x.note });
@@ -514,6 +526,7 @@
     st: ["Estudo", "#00a878"],
     id: ["Ocioso (cobrado)", "#e5484d"],
     pz: ["Pausa / ocupado / sem cobrança", "#8b8aa8"],
+    pp: ["Pausa programada", "#d4a017"],
     uz: ["Lazer usado", "#3b82f6"],
   };
   function dayInfo(k) {
@@ -595,6 +608,7 @@
           let inf = "",
             ed = "";
           if (x.ty === "st") inf = esc(x.nm || "");
+          if (x.ty === "pp") inf = "pausa validada: não conta como ociosidade";
           if (x.ty === "id") {
             inf =
               "−" +
@@ -733,7 +747,7 @@
     ks = ks.filter((k) => k >= first);
     const sh = ks.slice(0, tlim);
     return (
-      `<h3 style="margin:14px 0 4px">⏱ Linha do tempo (dia a dia, minuto a minuto)</h3><p class="sub" style="margin:0 0 6px"><b style="color:#00a878">●</b> estudo · <b style="color:#e5484d">●</b> ocioso (cobrado) · <b style="color:#8b8aa8">●</b> pausa/ocupado/sem cobrança · <b style="color:#3b82f6">●</b> lazer usado. Mude o horário de um bloco e use os botões para <b>devolver</b> ou <b>cobrar</b>; tudo atualiza saldo, XP, streak e o app inteiro. Edição: últimos 7 dias.</p>` +
+      `<h3 style="margin:14px 0 4px">⏱ Linha do tempo (dia a dia, minuto a minuto)</h3><p class="sub" style="margin:0 0 6px"><b style="color:#00a878">●</b> estudo · <b style="color:#e5484d">●</b> ocioso (cobrado) · <b style="color:#d4a017">●</b> pausa programada (validada) · <b style="color:#8b8aa8">●</b> pausa/ocupado/sem cobrança · <b style="color:#3b82f6">●</b> lazer usado. Mude o horário de um bloco e use os botões para <b>devolver</b> ou <b>cobrar</b>; tudo atualiza saldo, XP, streak e o app inteiro. Edição: últimos 7 dias.</p>` +
       sh.map((k, i) => dayCard(dayInfo(k), i === 0)).join("") +
       (ks.length > tlim
         ? `<button class="btn" type="button" data-lzs="tmore">Mostrar mais dias (${ks.length - tlim})</button>`

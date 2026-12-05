@@ -840,6 +840,9 @@ function idTick(quiet) {
     save();
     return;
   }
+  /* Cronômetro pausado (janela de 5 min): não cobra agora. Ao voltar, a pausa só vira ociosidade
+     se o estudo seguinte durar menos de 10 min; ao expirar sem voltar, a cobrança segue de S.tpz.at. */
+  if (S.tpz) return;
   let a = d.last,
     z = lzCfg();
   if (d.rt && d.rt.e <= n) {
@@ -1151,10 +1154,10 @@ function idSegs(a, b) {
   let cut = d.log.map((x) => [x.a, x.b]);
   S.subjects.forEach((s) =>
     (s.sessions || []).forEach((q) => {
-      if (!q[2]) cut.push([+new Date(q[0]), +new Date(q[1])]);
+      if (!q[2]) cut.push([+sesRa(q), +new Date(q[1])]); /* inclui pausas programadas validadas */
     }),
   );
-  if (S.timer && !S.timer.unp) cut.push([S.timer.start, Date.now()]);
+  if (S.timer && !S.timer.unp) cut.push([S.timer.r0 || S.timer.start, Date.now()]);
   cut = cut.filter((c) => c[1] > a && c[0] < b).sort((x, y) => x[0] - y[0]);
   const segs = [];
   let c = a;

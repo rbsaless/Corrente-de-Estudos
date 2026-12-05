@@ -34,19 +34,20 @@
   function index() {
     const ix = {};
     S.subjects.forEach((s) =>
-      (s.sessions || []).forEach((q) => {
-        let a = +new Date(q[0]);
-        const e = +new Date(q[1]);
-        if (!(e > a)) return;
-        while (a < e) {
-          const d = new Date(a),
-            k = fmt(d),
-            n = +new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1),
-            z = Math.min(e, n);
-          (ix[k] = ix[k] || []).push([a, z]);
-          a = z;
-        }
-      }),
+      (s.sessions || []).forEach((q) =>
+        sesIv(q).forEach(([a0, e]) => {
+          let a = a0;
+          if (!(e > a)) return;
+          while (a < e) {
+            const d = new Date(a),
+              k = fmt(d),
+              n = +new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1),
+              z = Math.min(e, n);
+            (ix[k] = ix[k] || []).push([a, z]);
+            a = z;
+          }
+        }),
+      ),
     );
     Object.values(ix).forEach((L) => L.sort((x, y) => x[0] - y[0]));
     return ix;

@@ -224,7 +224,7 @@
         if (k < from || k > to) return;
         const m = (x.b - x.a) / 6e4;
         if (m > 0) {
-          ses.push({ o, a: x.a, b: x.b, m, k, h: x.a.getHours() });
+          ses.push({ o, a: x.a, b: x.b, m, k, h: x.ra.getHours() });
           o.blocks++;
         }
       });

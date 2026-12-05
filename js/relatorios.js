@@ -115,9 +115,11 @@ function repChart(d) {
     S.subjects.forEach((s) =>
       SS(s).forEach((x) => {
         for (let i = 0; i < 24; i++) {
-          const a = d0 + i * 36e5,
-            o = Math.min(x.b, a + 36e5) - Math.max(x.a, a);
-          if (o > 0) h[i] += o / 6e4;
+          const a = d0 + i * 36e5;
+ x.iv.forEach(([ia, ib]) => {
+ const o = Math.min(ib, a + 36e5) - Math.max(ia, a);
+ if (o > 0) h[i] += o / 6e4;
+ });
         }
       }),
     );
@@ -134,9 +136,11 @@ function repChart(d) {
       S.subjects.forEach((s) =>
         SS(s).forEach((x) => {
           for (let i = 0; i < 24; i++) {
-            const a = d0 + i * 36e5,
-              o = Math.min(x.b, a + 36e5) - Math.max(x.a, a);
-            if (o > 0) hw[i] += o / 6e4;
+            const a = d0 + i * 36e5;
+ x.iv.forEach(([ia, ib]) => {
+ const o = Math.min(ib, a + 36e5) - Math.max(ia, a);
+ if (o > 0) hw[i] += o / 6e4;
+ });
           }
         }),
       );
@@ -185,10 +189,13 @@ function repExtra(d) {
           b = Math.min(x.b, e0);
         if (b > a) {
           ses.push([a, b]);
+          ses.fr = Math.min(ses.fr === undefined ? Infinity : ses.fr, Math.max(+x.ra, d0)); /* início real */
           for (let i = 0; i < 24; i++) {
-            const o =
-              Math.min(b, d0 + (i + 1) * 36e5) - Math.max(a, d0 + i * 36e5);
-            if (o > 0) h[i] += o / 6e4;
+            x.iv.forEach(([ia, ib]) => {
+              const o =
+                Math.min(ib, e0, d0 + (i + 1) * 36e5) - Math.max(ia, d0, d0 + i * 36e5);
+              if (o > 0) h[i] += o / 6e4;
+            });
           }
         }
       }),
@@ -198,7 +205,7 @@ function repExtra(d) {
     const lg = Math.max(...ses.map((x) => x[1] - x[0])) / 6e4,
       pk = h.indexOf(Math.max(...h)),
       ac = h.filter((x) => x >= 1).length;
-    return `<div><b>${hm(new Date(ses[0][0]))}–${hm(new Date(ses[ses.length - 1][1]))}</b><span>primeira e última sessão</span></div><div><b>${ses.length}</b><span>sessões · maior ${f(lg)}</span></div><div><b>${pk}h–${pk + 1}h</b><span>hora de pico (${f(h[pk])})</span></div><div><b>${ac}</b><span>hora${ac === 1 ? "" : "s"} com estudo</span></div>`;
+    return `<div><b>${hm(new Date(Math.min(ses[0][0], ses.fr === undefined ? Infinity : ses.fr)))}–${hm(new Date(ses[ses.length - 1][1]))}</b><span>primeira e última sessão</span></div><div><b>${ses.length}</b><span>sessões · maior ${f(lg)}</span></div><div><b>${pk}h–${pk + 1}h</b><span>hora de pico (${f(h[pk])})</span></div><div><b>${ac}</b><span>hora${ac === 1 ? "" : "s"} com estudo</span></div>`;
   }
   const n = K.length,
     past = K.filter((k) => k <= t).length;

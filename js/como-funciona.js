@@ -119,6 +119,7 @@
         U([
           "O cronômetro cria blocos com horário. Ao pausar, você anota o que estudou e dá uma nota de foco de 1 a 5.",
           "Técnicas: Pomodoro (25/5), 52/17 e 90/20, com aviso de pausa.",
+          "Sem técnica, ⏸ Pausar (após 25 min de foco) dá 5 min de descanso. Se você voltar e estudar pelo menos 10 min, tudo vira um bloco contínuo e a pausa é ignorada. Se parar antes disso, salva 2 sessões separadas e os 5 min contam como ociosidade. As pausas validadas aparecem no histórico como “pausa programada”, e o início real do bloco é mostrado.",
           "Sessões “não planejadas” só entram no total: sem streak, XP, lazer, Elos ou desafios.",
           "Matérias com importância “nenhuma” ficam fora do plano e contam como não planejadas.",
         ]),

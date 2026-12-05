@@ -48,19 +48,20 @@
     if (IX && Date.now() - IXat < 20000) return IX;
     const ix = {};
     S.subjects.forEach((s) =>
-      (s.sessions || []).forEach((q) => {
-        let a = +new Date(q[0]);
-        const e = +new Date(q[1]);
-        if (!(e > a)) return;
-        while (a < e) {
-          const d = new Date(a),
-            k = fmt(d),
-            n = +new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1),
-            z = Math.min(e, n);
-          (ix[k] = ix[k] || []).push([a, z]);
-          a = z;
-        }
-      }),
+      (s.sessions || []).forEach((q) =>
+        sesIv(q).forEach(([a0, e]) => {
+          let a = a0;
+          if (!(e > a)) return;
+          while (a < e) {
+            const d = new Date(a),
+              k = fmt(d),
+              n = +new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1),
+              z = Math.min(e, n);
+            (ix[k] = ix[k] || []).push([a, z]);
+            a = z;
+          }
+        }),
+      ),
     );
     IX = ix;
     IXat = Date.now();
@@ -84,9 +85,10 @@
     S.subjects.forEach((s) =>
       (s.sessions || []).forEach((q) => {
         if (q[1] < k + "T00:00:00") return;
-        const a = Math.max(+new Date(q[0]), t0),
-          e = +new Date(q[1]);
-        if (e > a) L.push([a, Math.min(e, t0 + DAY * 6e4)]);
+        sesIv(q).forEach(([a0, e]) => {
+          const a = Math.max(a0, t0);
+          if (e > a) L.push([a, Math.min(e, t0 + DAY * 6e4)]);
+        });
       }),
     );
     const T = S.timer;

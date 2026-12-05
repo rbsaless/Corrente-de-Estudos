@@ -1039,6 +1039,7 @@ function sessEdit(s, q, o) {
       }
     }
   }
+  if (q.length > 4 && (+na !== ma || +nb !== mb)) q.length = 4; /* editou horário/duração: as pausas gravadas deixam de valer */
   q[0] = iso(na);
   q[1] = iso(nb);
   if (rf && !unp && impAt(s, fmt(na)) !== 0) {
@@ -1111,7 +1112,7 @@ function renderDD() {
           at = `data-sid="${s.id}" data-ma="${+r.a}" data-mb="${+r.b}"`;
         return `<div class="hrow ddr" style="--c:${s.color}"><div class="hh2"><b>${esc(s.name)}${s.arch ? " (arquivada)" : ""}</b><span class="est">${r.q[3] ? "⏱ Cronômetro" : "🕒 Registro com horário"}${span}</span></div>
    <div class="ddf"><label>Início<input type="time" data-dd="st" ${at} value="${hm(r.a)}"></label><label>Duração (min)<input type="number" min="1" max="1440" data-dd="du" ${at} value="${m}"></label><label>Tipo<select data-dd="pl" ${at}${off ? " disabled" : ""}><option value="1"${unp ? "" : " selected"}>Planejada</option><option value="0"${unp ? " selected" : ""}>Não planejada</option></select></label><button class="ghost danger" data-dd="delsess" ${at} aria-label="Excluir bloco">🗑 Excluir</button></div>
-   ${off ? '<div class="sub" style="margin:2px 0 0;font-size:.8rem">Matéria fora do plano neste dia: conta sempre como não planejada.</div>' : ""}${lgH(lgs(s, r.a.getHours()))}</div>`;
+   ${pausaTxt(r.q) ? `<div class="sub" style="margin:2px 0 0;font-size:.85rem">🕖 Começou às <b>${hm(sesRa(r.q))}</b> · ☕ ${pausaTxt(r.q)}: ${pausaHrs(r.q)}. O campo Início acima é o horário contado, já descontadas as pausas.</div>` : ""}${off ? '<div class="sub" style="margin:2px 0 0;font-size:.8rem">Matéria fora do plano neste dia: conta sempre como não planejada.</div>' : ""}${lgH(lgs(s, r.a.getHours()))}</div>`;
       }
       const unp = off || (r.res > 0 && r.ru >= r.res - 0.5),
         mix = !off && r.ru > 0.5 && r.ru < r.res - 0.5,

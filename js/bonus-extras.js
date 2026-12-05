@@ -24,7 +24,7 @@
       (s.sessions || []).forEach((x) => {
         if (x[2]) return;
         const m = (new Date(x[1]) - new Date(x[0])) / 6e4;
-        if (m > 0) ss.push({ d: x[0].slice(0, 10), sid: s.id, h: +x[0].slice(11, 13), m, k: x[0] });
+        if (m > 0) ss.push({ d: x[0].slice(0, 10), sid: s.id, h: sesRa(x).getHours(), m, k: x[0] });
       });
     });
     return { dm, sm, ss };
