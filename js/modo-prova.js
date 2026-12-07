@@ -28,7 +28,7 @@
     EMG_DEBT: 120,
   };
   const PROT = ["frz", "dof", "pas", "pdv", "pdl", "pmg", "min"]; // itens de proteção (bloqueados na fase obrigatória)
-  const LOCK_PAGES = ["lazer", "ligas", "loja", "lost"];
+  const LOCK_PAGES = ["ligas", "loja", "lost", "awards"];
   const MS = [
     [3, 30],
     [5, 60],
@@ -166,7 +166,6 @@
       lockTimer: fin && tier >= 3,
       lockdown: fin && t.n <= 3 && tier >= 1,
       noLoan: fin,
-      noFix: fin,
       noMinCut: t.ph !== "rest",
     };
   }
@@ -740,9 +739,7 @@
           return stop(e, "🔒 Modo Prova: descanso bloqueado até você cumprir o estudo de hoje.");
         if (b.dataset.lz === "loan" && R.noLoan)
           return stop(e, "🔒 Modo Prova: empréstimo de lazer indisponível na fase obrigatória.");
-      } else if ((b = t.closest("[data-ix]"))) {
-        if (b.dataset.ix === "fix" && R.noFix)
-          return stop(e, "🔒 Modo Prova: correção retroativa indisponível na fase obrigatória.");
+      } else if (false) {
       } else if (t.closest('[data-ch="dayoff"]')) {
         const dd = (document.getElementById("do-date") || {}).value || TD();
         if (inWindow(dd) || liveModes().some((m) => dd <= m.date))
@@ -907,11 +904,11 @@
     if (!R.on || !R.fin) return "";
     const L = [];
     L.push("🧊 Congelamento, Day Off, Passe, Perdões e Poções indisponíveis");
-    L.push("🚫 Sem empréstimo de lazer nem correção retroativa");
+    L.push("🚫 Sem empréstimo de lazer (correção retroativa continua liberada)");
     if (R.lockShop) L.push("🛒 Loja bloqueada");
     if (R.lockLazer) L.push("😴 Descanso e tickets de lazer bloqueados");
     if (R.lockTimer) L.push("⏱ Cronômetro só nas matérias de foco");
-    if (R.lockdown) L.push("🔒 LOCKDOWN: abas Loja, Lazer, Ligas e Lost ocultas");
+    if (R.lockdown) L.push("🔒 LOCKDOWN: abas Loja, Ligas, Lost, Awards e Recordes ocultas (Lazer e correção retroativa seguem abertas)");
     return L.map((x) => `<li>${x}</li>`).join("");
   }
   function homeHtml() {

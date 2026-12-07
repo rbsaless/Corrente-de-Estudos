@@ -23,8 +23,8 @@
 .mp-rep div{display:flex;flex-direction:column;align-items:center;padding:8px;border:1px solid var(--line);border-radius:10px}
 .mp-rep b{font-size:1.3rem}.mp-rep small{color:var(--muted);font-size:.72rem}
 /* Lockdown: esconde as abas de jogo */
-html.mp-lock [data-k="lazer"],html.mp-lock [data-k="ligas"],html.mp-lock [data-k="loja"],html.mp-lock [data-k="lost"],
-html.mp-lock .sd-sub[data-k="lazer"],html.mp-lock .sd-sub[data-k="ligas"],html.mp-lock .sd-sub[data-k="loja"],html.mp-lock .sd-sub[data-k="lost"]{display:none!important}
+html.mp-lock #aw-btn,html.mp-lock [data-k="rec"],html.mp-lock [data-k="ligas"],html.mp-lock [data-k="loja"],html.mp-lock [data-k="lost"],
+html.mp-lock .sd-sub[data-k="ligas"],html.mp-lock .sd-sub[data-k="loja"],html.mp-lock .sd-sub[data-k="lost"]{display:none!important}
 .mp-goals{margin:8px 0 0}
 .mp-hrs{display:flex;flex-direction:column;gap:6px}
 .mp-g{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line)}
