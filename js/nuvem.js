@@ -1,5 +1,7 @@
 /* ===== Salvar: baixa o backup E guarda no seu Google Drive (pasta privada do app) =====
    - Só a sua conta Google enxerga: usa a pasta "appDataFolder", escondida, que nem aparece no Drive.
+   - Cópia espelho: tudo que vai para a pasta escondida também é gravado em "Meu Drive > Corrente de Estudos"
+     (visível, para outras aplicações lerem). A restauração usa SEMPRE a pasta escondida.
    - Precisa de um "ID do cliente" (Client ID) gratuito do Google Cloud. Passo a passo no botão ☁ Nuvem.
    Carregar depois de notas.js. */
 (() => {
@@ -14,8 +16,14 @@
   const KCID = "corrente-gd-cid",
     KMT = "corrente-gd-mt",
     KHAS = "corrente-gd-has",
-    KLAST = "corrente-gd-last";
-  const SC = "https://www.googleapis.com/auth/drive.appdata";
+    KLAST = "corrente-gd-last",
+    KFOLD = "corrente-gd-folder",
+    KSCOPE = "corrente-gd-scope";
+  /* drive.file: o app só enxerga arquivos/pastas que ele mesmo criou (não é escopo sensível) */
+  const SC =
+    "https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/drive.file";
+  const SCV = "2";
+  const MIRROR = "Corrente de Estudos";
   const MAIN = "corrente-save.json";
   let tok = null,
     texp = 0,
@@ -55,6 +63,7 @@
           tok = r.access_token;
           texp = Date.now() + (r.expires_in || 3600) * 1000;
           LS(KHAS, "1");
+          LS(KSCOPE, SCV);
           res(tok);
         },
         error_callback: (e) =>
@@ -68,7 +77,9 @@
             ),
           ),
       });
-      c.requestAccessToken({ prompt: LS(KHAS) ? "" : "consent" });
+      c.requestAccessToken({
+        prompt: LS(KHAS) && LS(KSCOPE) === SCV ? "" : "consent",
+      });
     });
   }
   async function api(url, opt) {
@@ -104,8 +115,8 @@
     } while (pt);
     return out;
   }
-  async function put(name, body, mime, id) {
-    const meta = id ? { name } : { name, parents: ["appDataFolder"] },
+  async function put(name, body, mime, id, parent) {
+    const meta = id ? { name } : { name, parents: [parent || "appDataFolder"] },
       b = "cdb" + Math.random().toString(36).slice(2),
       blob = new Blob([
         `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: ${mime}\r\n\r\n`,
@@ -124,6 +135,93 @@
         body: blob,
       })
     ).json();
+  }
+  /* ---------- cópia espelho em "Meu Drive > Corrente de Estudos" ---------- */
+  const qs = (s) => encodeURIComponent(s);
+  async function mirrorFolder() {
+    const cached = LS(KFOLD);
+    if (cached) {
+      try {
+        const j = await (
+          await api(
+            `https://www.googleapis.com/drive/v3/files/${cached}?fields=id,trashed`,
+          )
+        ).json();
+        if (j && !j.trashed) return cached;
+      } catch (e) {}
+      LS(KFOLD, null);
+    }
+    const q = `name='${MIRROR}' and mimeType='application/vnd.google-apps.folder' and trashed=false and 'root' in parents`;
+    const f = (
+      await (
+        await api(
+          `https://www.googleapis.com/drive/v3/files?q=${qs(q)}&fields=files(id)&pageSize=1`,
+        )
+      ).json()
+    ).files;
+    if (f && f.length) {
+      LS(KFOLD, f[0].id);
+      return f[0].id;
+    }
+    const j = await (
+      await api("https://www.googleapis.com/drive/v3/files?fields=id", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: MIRROR,
+          mimeType: "application/vnd.google-apps.folder",
+        }),
+      })
+    ).json();
+    LS(KFOLD, j.id);
+    return j.id;
+  }
+  async function mirrorList(fid) {
+    let out = [],
+      pt = "";
+    do {
+      const q = `'${fid}' in parents and trashed=false`;
+      const j = await (
+        await api(
+          `https://www.googleapis.com/drive/v3/files?q=${qs(q)}&pageSize=1000&fields=nextPageToken,files(id,name)` +
+            (pt ? "&pageToken=" + encodeURIComponent(pt) : ""),
+        )
+      ).json();
+      out = out.concat(j.files || []);
+      pt = j.nextPageToken || "";
+    } while (pt);
+    return out;
+  }
+  /* Nunca derruba o salvamento principal: devolve true/false. */
+  async function mirrorSave(ids, saveJson) {
+    try {
+      const fid = await mirrorFolder(),
+        files = await mirrorList(fid),
+        byName = new Map(files.map((f) => [f.name, f.id]));
+      for (const id of ids) {
+        if (byName.has("img-" + id)) continue;
+        const b = await NT.imgGet(id);
+        if (b)
+          await put(
+            "img-" + id,
+            b,
+            b.type || "application/octet-stream",
+            null,
+            fid,
+          );
+      }
+      await put(
+        MAIN,
+        saveJson,
+        "application/json",
+        byName.get(MAIN),
+        fid,
+      );
+      return true;
+    } catch (e) {
+      console.error("Cópia na pasta " + MIRROR + " falhou:", e);
+      return false;
+    }
   }
   const getF = (id) =>
     api(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`);
@@ -197,14 +295,15 @@
         const b = await NT.imgGet(id);
         if (b) await put("img-" + id, b, b.type || "application/octet-stream");
       }
+      const saveJson = JSON.stringify({
+        v: 1,
+        savedAt: new Date().toISOString(),
+        imgs: ids,
+        data: S,
+      });
       const r = await put(
         MAIN,
-        JSON.stringify({
-          v: 1,
-          savedAt: new Date().toISOString(),
-          imgs: ids,
-          data: S,
-        }),
+        saveJson,
         "application/json",
         main && main.id,
       );
@@ -215,6 +314,14 @@
         if (f.name.startsWith("img-") && !keep.has(f.name))
           delF(f.id).catch(() => {});
       status("Salvo no Google Drive ✓ " + fdt(r.modifiedTime));
+      /* cópia extra, visível, em Meu Drive > Corrente de Estudos */
+      const mok = await mirrorSave(ids, saveJson);
+      status(
+        mok
+          ? `Salvo no Google Drive ✓ ${fdt(r.modifiedTime)} (cópia também em “${MIRROR}”)`
+          : `Salvo no Google Drive ✓ ${fdt(r.modifiedTime)} — mas a cópia em “${MIRROR}” falhou (veja se a permissão de arquivos do Drive foi concedida).`,
+      );
+      if (!mok) toast(`Salvo, mas não consegui gravar a cópia em “${MIRROR}”.`);
       return true;
     } finally {
       busy = false;
@@ -321,7 +428,7 @@
       last = LS(KLAST);
     document.getElementById("gd-db").innerHTML =
       `<h2 style="margin-top:0">☁ Nuvem (Google Drive)</h2>
-<p class="sub" style="margin-top:0">Seu save fica numa pasta escondida do app no <b>seu</b> Google Drive. Só a sua conta Google consegue ler. Em outro aparelho: abra o app, entre com a mesma conta e clique em <b>Restaurar da nuvem</b>.</p>
+<p class="sub" style="margin-top:0">Seu save fica numa pasta escondida do app no <b>seu</b> Google Drive. Só a sua conta Google consegue ler. Uma cópia também é gravada em <b>Meu Drive › ${MIRROR}</b> (para outras aplicações lerem; a restauração usa sempre a pasta escondida). Em outro aparelho: abra o app, entre com a mesma conta e clique em <b>Restaurar da nuvem</b>.</p>
 <p id="gd-st" style="font-weight:700;margin:8px 0">${cid ? (last ? "Último envio/restauração neste aparelho: " + fdt(last) : "ID configurado. Falta o primeiro envio.") : "Ainda não configurado."}</p>
 <label class="sub" for="gd-cid">ID do cliente (Client ID) do Google</label>
 <div style="display:flex;gap:8px;margin:4px 0 10px"><input id="gd-cid" type="text" value="${cid.replace(/"/g, "&quot;")}" placeholder="123456-abc.apps.googleusercontent.com" style="flex:1;min-width:0;padding:9px;border-radius:10px;background:var(--bg);color:var(--ink);border:1px solid var(--line)"><button class="btn" data-gd="cid">Guardar ID</button></div>
@@ -330,7 +437,7 @@
 <ol style="line-height:1.55;padding-left:20px;margin:8px 0 0">
 <li>Abra <b>console.cloud.google.com</b> e crie um projeto (ex.: “Corrente”).</li>
 <li>Menu <b>APIs e serviços › Biblioteca</b>: procure <b>Google Drive API</b> e clique em <b>Ativar</b>.</li>
-<li><b>Tela de permissão OAuth</b> (ou “Google Auth Platform”): tipo <b>Externo</b>, preencha o nome do app e seu e-mail. Em <b>Usuários de teste</b>, adicione o seu e-mail do Google. Em escopos, adicione <code>.../auth/drive.appdata</code>.</li>
+<li><b>Tela de permissão OAuth</b> (ou “Google Auth Platform”): tipo <b>Externo</b>, preencha o nome do app e seu e-mail. Em <b>Usuários de teste</b>, adicione o seu e-mail do Google. Em escopos, adicione <code>.../auth/drive.appdata</code> e <code>.../auth/drive.file</code>.</li>
 <li><b>Credenciais › Criar credenciais › ID do cliente OAuth</b>, tipo <b>Aplicativo da Web</b>. Em <b>Origens JavaScript autorizadas</b> coloque exatamente: <code>${location.origin}</code> (sem barra no final e sem o nome do repositório).</li>
 <li>Copie o <b>ID do cliente</b>, cole acima e clique em <b>Guardar ID</b>.</li>
 </ol>
