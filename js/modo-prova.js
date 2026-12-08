@@ -279,9 +279,9 @@
       rec.pen.el += CFG.EL_ZERO;
       rec.cast = 1;
     }
-    if (ph === "final" && !minOk) {
+    if (ph === "final" && !minOk) { /* dívida = exatamente o que faltou */
       const falta = Math.max(0, need - u.ex);
-      const debt = Math.max(30, Math.round(falta * 2));
+      const debt = Math.round(falta);
       pDebt(debt, "Modo Prova · faltou estudo da prova em " + br(d));
       const xp = pXp(CFG.XP_LOSS);
       pEl(CFG.EL_LOSS);

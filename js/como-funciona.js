@@ -158,7 +158,7 @@
           U([
             "<b>Preparação (14 a 8 dias):</b> pelo menos 80% do estudo do dia precisa ser nas matérias de foco. O que passar dos 20% de folga vira <b>ociosidade ×2</b> (e corta Elos). Dia sem estudar a prova: −25 Elos e Modo Castigo por 3 dias.",
             "<b>Piso da matéria da prova:</b> todo dia, pelo menos 60 min na preparação e 90 min nos 7 dias finais (ou a meta diária das suas horas semanais, se for maior). O dia só é cumprido se você bater essa meta e mantiver o foco mínimo.",
-            "<b>Obrigatório (7 a 1 dia):</b> não cumprir a meta da prova no dia custa 150 XP, 50 Elos e dívida de estudo (o dobro do que faltou), e o mínimo do dia seguinte sobe 50%.",
+            "<b>Obrigatório (7 a 1 dia):</b> não cumprir a meta da prova no dia custa 150 XP, 50 Elos e dívida de estudo (o mesmo tanto que faltou), e o mínimo do dia seguinte sobe 50%.",
             "<b>Streak:</b> nesses dias só conta se o mínimo for batido <b>nas matérias de foco</b> (por isso o mínimo exibido sobe quando você estuda outra matéria).",
             "<b>Restrições por faltas seguidas</b> (somem quando você cumpre o dia): 1 falta = Loja bloqueada; 2 = descanso e tickets de lazer bloqueados; 3 ou mais = cronômetro só nas matérias de foco. Nos últimos 3 dias, qualquer falha ativa o <b>Lockdown</b>: as abas Loja, Ligas, Lost, Awards e Recordes somem (a aba Lazer e a correção retroativa continuam abertas) até você cumprir o dia.",
             "<b>Sempre na fase obrigatória:</b> Congelamento, Day Off, Passe, Perdões e Poções não funcionam; sem empréstimo de lazer (a correção retroativa continua liberada). Day Off só depois da prova.",
