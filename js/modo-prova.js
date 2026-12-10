@@ -54,9 +54,10 @@
     const n = nOf(m, d);
     return n > CFG.FINAL_FROM ? "prep" : n >= 1 ? "final" : n === 0 ? "rest" : "done";
   };
-  const liveModes = () => st().modes.filter((m) => !m.closed);
+  const enabled = () => !st().off; // interruptor em Configurações
+  const liveModes = () => (enabled() ? st().modes.filter((m) => !m.closed) : []);
   /* modos ativos num dia (inclui encerrados: o passado não pode mudar) */
-  const modesAt = (d) => st().modes.filter((m) => m.start <= d && m.date >= d);
+  const modesAt = (d) => (enabled() ? st().modes.filter((m) => m.start <= d && m.date >= d) : []);
   const primaryAt = (d, onlyLive) => {
     const L = modesAt(d).filter((m) => !onlyLive || !m.closed);
     L.sort((a, b) => nOf(a, d) - nOf(b, d) || (a.start < b.start ? -1 : 1));
@@ -390,6 +391,22 @@
     H.hist.push(R);
     if (H.hist.length > 40) H.hist.splice(0, H.hist.length - 40);
     H.pend = m.id;
+  }
+  /* prova apagada (ou matéria apagada) => o Modo Prova dela some */
+  function purgeDeleted() {
+    const H = st();
+    let ch = false;
+    H.modes = H.modes.filter((m) => {
+      if (m.closed) return true;
+      const s = sub(m.sid),
+        ok = s && (s.topics || []).some((x) => x.exam && m.key === s.id + ":" + x.id);
+      if (ok) return true;
+      if (s && m.pd0 && m.pd0[m.sid]) s.pdays = m.pd0[m.sid];
+      if (H.pend === m.id) H.pend = null;
+      ch = true;
+      return false;
+    });
+    return ch;
   }
   function mpSettle() {
     const H = st();
@@ -872,6 +889,7 @@
   const bar = (v, mx) =>
     `<div class="mp-bar"><i style="width:${Math.max(0, Math.min(100, mx > 0 ? (v / mx) * 100 : 0))}%"></i></div>`;
   const pending = () => {
+    if (!enabled()) return [];
     const H = st(),
       keys = new Set(H.modes.map((m) => m.key));
     return exams().filter(
@@ -1158,6 +1176,13 @@ ${bad ? `<div class="mp-warn" style="padding:8px;border-radius:10px;margin-botto
     ensure();
     const R = restr();
     document.documentElement.classList.toggle("mp-lock", !!R.lockdown);
+    const vis = enabled() && (liveModes().length > 0 || pending().length > 0),
+      bt = document.getElementById("mp-btn");
+    if (bt) bt.hidden = !vis;
+    if (!vis && curPage === "prova") {
+      const bk = document.querySelector("#pg-prova [data-a=back]");
+      if (bk) bk.click();
+    }
     const home = document.getElementById("mp-home");
     if (home) {
       const h = homeHtml();
@@ -1219,8 +1244,9 @@ ${bad ? `<div class="mp-warn" style="padding:8px;border-radius:10px;margin-botto
   const _r = render;
   render = function () {
     try {
+      const pg = purgeDeleted();
       mpSettle();
-      if (snapToday() | syncLocks()) save();
+      if (snapToday() | syncLocks() | pg) save();
     } catch (e) {
       console.error("Modo Prova:", e);
     }
@@ -1237,5 +1263,5 @@ ${bad ? `<div class="mp-warn" style="padding:8px;border-radius:10px;margin-botto
       draw();
     } catch (e) {}
   }, 5000);
-  window.__mp = { st, restr, today, evalDay, mpSettle, createMode, primaryAt, phaseOf, CFG, emergency, goalOf, needAt, weeklyFloor, syncLocks, suggest };
+  window.__mp = { enabled, st, restr, today, evalDay, mpSettle, createMode, primaryAt, phaseOf, CFG, emergency, goalOf, needAt, weeklyFloor, syncLocks, suggest };
 })();

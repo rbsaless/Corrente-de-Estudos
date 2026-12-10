@@ -181,10 +181,12 @@
     ).join("")}</div></div>`;
   }
   function pCr() {
-    const ton = !!(S.cf && S.cf.allOrNothing);
+    const ton = !!(S.cf && S.cf.allOrNothing),
+      mpOn = !(S.mp && S.mp.off);
     return `<div class="cg-card"><h2>Cronômetro</h2>
 <label class="cg-tg"><input type="checkbox" data-cgk="timerOnCal" ${C.timerOnCal ? "checked" : ""}><span><b>Mostrar o cronômetro acima do calendário</b><small>Na aba Planejar › Calendário, o mesmo cronômetro da tela inicial aparece em cima da agenda.</small></span></label>
-<label class="cg-tg"><input type="checkbox" data-cgk="ton" ${ton ? "checked" : ""}><span><b>⚡ Modo Tudo ou Nada</b><small>Exige cumprir 80% do tempo planejado; parar antes custa lazer. Os ajustes finos ficam em Objetivos › Compromissos.</small></span></label></div>`;
+<label class="cg-tg"><input type="checkbox" data-cgk="ton" ${ton ? "checked" : ""}><span><b>⚡ Modo Tudo ou Nada</b><small>Exige cumprir 80% do tempo planejado; parar antes custa lazer. Os ajustes finos ficam em Objetivos › Compromissos.</small></span></label>
+<label class="cg-tg"><input type="checkbox" data-cgk="mp" ${mpOn ? "checked" : ""}><span><b>🎯 Modo Prova</b><small>Ativado: aparece quando há prova marcada (e some se a prova for apagada). Desativado: some na hora.</small></span></label></div>`;
   }
   function pDa() {
     return `<div class="cg-card"><h2>Backup</h2><p class="sub">Tudo fica salvo neste navegador. Baixe um backup de vez em quando.</p>
@@ -214,7 +216,7 @@
       sec === "ma"
         ? (S.subjects || []).map((s) => [s.id, s.name, s.color, !!s.arch])
         : 0,
-      sec === "cr" ? !!(S.cf && S.cf.allOrNothing) : 0,
+      sec === "cr" ? [!!(S.cf && S.cf.allOrNothing), !!(S.mp && S.mp.off)] : 0,
     ]);
     if (!force && key === lastKey && el.children.length) return;
     lastKey = key;
@@ -311,6 +313,14 @@
       C.timerOnCal = i.checked;
       store();
       placeTm();
+    } else if (i.dataset.cgk === "mp") {
+      S.mp = S.mp && typeof S.mp === "object" ? S.mp : {};
+      S.mp.off = !i.checked;
+      save();
+      try {
+        render();
+      } catch (x) {}
+      note(i.checked ? "Modo Prova ativado 🎯" : "Modo Prova desativado.");
     } else if (i.dataset.cgk === "ton") {
       S.cf = S.cf || {};
       S.cf.allOrNothing = i.checked;
