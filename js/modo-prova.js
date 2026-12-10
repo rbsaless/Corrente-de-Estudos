@@ -203,8 +203,21 @@
         min: 0,
         owe: Math.round(min),
         note,
+        mp: 1,
       });
   };
+  /* sem nenhum Modo Prova em andamento: a dívida de estudo criada por ele é perdoada (inclui as antigas) */
+  function forgiveDebt() {
+    if (st().modes.some((m) => !m.closed)) return false;
+    const z = lzCfg(),
+      L = z.led.filter((x) => x.type === "pun" && (x.owe || 0) > 0 && !x.fg && (x.mp || String(x.note || "").startsWith("Modo Prova ·")));
+    if (!L.length) return false;
+    const E = L.reduce((a, x) => a + x.owe, 0),
+      f = Math.min(E, lzDebt());
+    L.forEach((x) => (x.fg = 1));
+    if (f > 0) z.led.push({ id: lzId(), t: Date.now(), type: "pay", min: 0, owe: 0, st: f, note: "Modo Prova encerrado: dívida zerada" });
+    return true;
+  }
   function pCast(days) {
     const c = chCfg(),
       n = fmt(addD(now(), days));
@@ -1246,7 +1259,7 @@ ${bad ? `<div class="mp-warn" style="padding:8px;border-radius:10px;margin-botto
     try {
       const pg = purgeDeleted();
       mpSettle();
-      if (snapToday() | syncLocks() | pg) save();
+      if (snapToday() | syncLocks() | pg | forgiveDebt()) save();
     } catch (e) {
       console.error("Modo Prova:", e);
     }
