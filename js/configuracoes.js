@@ -30,6 +30,9 @@
     ["ca", "📅 Calendário"],
     ["ma", "📚 Matérias"],
     ["cr", "⏱ Cronômetro"],
+    ["st", "🔥 Streak"],
+    ["pr", "🎯 Provas"],
+    ["lz", "😴 Lazer"],
     ["da", "💾 Dados"],
   ];
   let sec = "ap",
@@ -185,8 +188,24 @@
       mpOn = !(S.mp && S.mp.off);
     return `<div class="cg-card"><h2>Cronômetro</h2>
 <label class="cg-tg"><input type="checkbox" data-cgk="timerOnCal" ${C.timerOnCal ? "checked" : ""}><span><b>Mostrar o cronômetro acima do calendário</b><small>Na aba Planejar › Calendário, o mesmo cronômetro da tela inicial aparece em cima da agenda.</small></span></label>
-<label class="cg-tg"><input type="checkbox" data-cgk="ton" ${ton ? "checked" : ""}><span><b>⚡ Modo Tudo ou Nada</b><small>Exige cumprir 80% do tempo planejado; parar antes custa lazer. Os ajustes finos ficam em Objetivos › Compromissos.</small></span></label>
-<label class="cg-tg"><input type="checkbox" data-cgk="mp" ${mpOn ? "checked" : ""}><span><b>🎯 Modo Prova</b><small>Ativado: aparece quando há prova marcada (e some se a prova for apagada). Desativado: some na hora.</small></span></label></div>`;
+<label class="cg-tg"><input type="checkbox" data-cgk="ton" ${ton ? "checked" : ""}><span><b>⚡ Modo Tudo ou Nada</b><small>Exige cumprir 80% do tempo planejado; parar antes custa lazer. Os ajustes finos ficam em Objetivos › Compromissos.</small></span></label></div>`;
+  }
+  const noMp = () => !(S.mp && S.mp.off);
+  function pSt() {
+    const cur = stkMin(fmt(now()));
+    return `<div class="cg-card"><h2>🔥 Mínimo da streak</h2><p class="sub">Quantos minutos de estudo planejado o dia precisa somar para contar na streak. Hoje vale <b>${cur} min</b>. Você pode aumentar ou diminuir à vontade (1 a 720 min); a mudança vale a partir de hoje e não altera dias passados.</p>
+<div class="cg-row"><label>Minutos por dia <input type="number" id="cg-stk" min="1" max="720" step="5" value="${cur}" style="width:90px"></label><button type="button" class="btn main" data-cg="stkmin">Salvar mínimo</button></div></div>`;
+  }
+  function pPr() {
+    return `<div class="cg-card"><h2>🎯 Modo Prova</h2>${tg.trim()}</div>`;
+  }
+  function pLz() {
+    const z = lzCfg();
+    return `<div class="cg-card"><h2>😴 Lazer</h2><p class="sub">Como o estudo vira lazer.</p>
+<div class="cg-row"><label>Lazer ganho por hora de estudo (min) <input type="number" id="cg-lzr" min="0" max="120" step="1" value="${z.rate}" style="width:90px"></label></div>
+<div class="cg-row"><label>Multiplicador de bônus (1 = sem bônus) <input type="number" id="cg-lzb" min="1" max="5" step="0.1" value="${z.bonus}" style="width:90px"></label></div>
+<div class="cg-row"><button type="button" class="btn main" data-cg="lzsave">Salvar lazer</button></div>
+<label class="cg-tg"><input type="checkbox" data-cgk="lzwarn" ${z.warn ? "checked" : ""}><span><b>Avisos de lazer</b><small>Mostra os alertas sobre saldo de lazer.</small></span></label></div>`;
   }
   function pDa() {
     return `<div class="cg-card"><h2>Backup</h2><p class="sub">Tudo fica salvo neste navegador. Baixe um backup de vez em quando.</p>
@@ -194,7 +213,7 @@
 <div class="cg-card"><h2>Restaurar aparência</h2><p class="sub">Volta tema, estilo e cor do calendário e o cronômetro ao padrão. Não apaga estudos nem matérias.</p>
 <div class="cg-row"><button type="button" class="btn" data-cg="reset">Restaurar padrões visuais</button></div></div>`;
   }
-  const BODY = { ap: pAp, ca: pCa, ma: pMa, cr: pCr, da: pDa };
+  const BODY = { ap: pAp, ca: pCa, ma: pMa, cr: pCr, st: pSt, pr: pPr, lz: pLz, da: pDa };
 
   function build() {
     return `<div class="tabs cg-tabs" role="tablist" aria-label="Seções das configurações">${SECS.map(
@@ -216,7 +235,10 @@
       sec === "ma"
         ? (S.subjects || []).map((s) => [s.id, s.name, s.color, !!s.arch])
         : 0,
-      sec === "cr" ? [!!(S.cf && S.cf.allOrNothing), !!(S.mp && S.mp.off)] : 0,
+      sec === "cr" ? !!(S.cf && S.cf.allOrNothing) : 0,
+      sec === "pr" ? !!(S.mp && S.mp.off) : 0,
+      sec === "st" ? stkMin(fmt(now())) : 0,
+      sec === "lz" ? [lzCfg().rate, lzCfg().bonus, lzCfg().warn] : 0,
     ]);
     if (!force && key === lastKey && el.children.length) return;
     lastKey = key;
@@ -275,6 +297,31 @@
     } else if (k === "imp") {
       const x = document.getElementById("imp");
       if (x) x.click();
+    } else if (k === "stkmin") {
+      const v = parseInt(($1("#cg-stk") || {}).value),
+        sk = stkCfg(),
+        t = fmt(now());
+      if (!(v >= 1 && v <= 720)) return note("Use um valor entre 1 e 720 minutos.");
+      sk.hist = sk.hist.filter((x) => x.from !== t).concat({ from: t, min: v });
+      save();
+      try {
+        render();
+      } catch (x) {}
+      draw(true);
+      note("Mínimo da streak: " + v + " min por dia, a partir de hoje.");
+    } else if (k === "lzsave") {
+      const r = parseFloat(($1("#cg-lzr") || {}).value),
+        bn = parseFloat(($1("#cg-lzb") || {}).value);
+      if (!(r >= 0 && r <= 120) || !(bn >= 1 && bn <= 5)) return note("Valores inválidos.");
+      const z = lzCfg();
+      z.rate = r;
+      z.bonus = bn;
+      save();
+      try {
+        render();
+      } catch (x) {}
+      draw(true);
+      note("Lazer atualizado.");
     } else if (k === "reset") {
       C = Object.assign({}, DEF);
       store();
@@ -313,6 +360,12 @@
       C.timerOnCal = i.checked;
       store();
       placeTm();
+    } else if (i.dataset.cgk === "lzwarn") {
+      lzCfg().warn = i.checked;
+      save();
+      try {
+        render();
+      } catch (x) {}
     } else if (i.dataset.cgk === "mp") {
       S.mp = S.mp && typeof S.mp === "object" ? S.mp : {};
       S.mp.off = !i.checked;
