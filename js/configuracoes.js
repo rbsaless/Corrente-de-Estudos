@@ -33,6 +33,7 @@
     ["st", "🔥 Streak"],
     ["pr", "🎯 Provas"],
     ["lz", "😴 Lazer"],
+    ["ho", "🏠 Início"],
     ["da", "💾 Dados"],
   ];
   let sec = "ap",
@@ -213,7 +214,7 @@
 <div class="cg-card"><h2>Restaurar aparência</h2><p class="sub">Volta tema, estilo e cor do calendário e o cronômetro ao padrão. Não apaga estudos nem matérias.</p>
 <div class="cg-row"><button type="button" class="btn" data-cg="reset">Restaurar padrões visuais</button></div></div>`;
   }
-  const BODY = { ap: pAp, ca: pCa, ma: pMa, cr: pCr, st: pSt, pr: pPr, lz: pLz, da: pDa };
+  const BODY = { ap: pAp, ca: pCa, ma: pMa, cr: pCr, st: pSt, pr: pPr, lz: pLz, ho: () => (window.homeTabs ? window.homeTabs.cfgHtml() : ""), da: pDa };
 
   function build() {
     return `<div class="tabs cg-tabs" role="tablist" aria-label="Seções das configurações">${SECS.map(
