@@ -507,6 +507,7 @@ function render() {
     .sort(
       (x, y) =>
         (x.s.arch ? 1 : 0) - (y.s.arch ? 1 : 0) ||
+        (x.s.arch ? 0 : y.st - x.st) || /* ativas: maior streak primeiro (esquerda); arquivadas mantêm a ordem antiga */
         y.w - x.w ||
         (y.st > 0) - (x.st > 0) ||
         (x.st > 0 ? y.st - x.st : x.a - y.a) ||
