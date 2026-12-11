@@ -495,7 +495,7 @@ function render() {
     popId = null;
     return;
   }
-  g.innerHTML = S.subjects
+  const cardsHtml = S.subjects
     .filter(visSubj)
     .map((s) => ({
       s,
@@ -531,8 +531,20 @@ function render() {
   ${done ? "" : `<div class="act2"><input type="text" id="w-${s.id}" maxlength="120" placeholder="O que estudei (opcional)" aria-label="O que estudei"><select id="f-${s.id}" aria-label="Concentração (1 a 5)">${FOCUS_OPT}</select></div>`}
   ${done ? `<button class="undo" data-a="undo" data-id="${s.id}">Desfazer registro de hoje</button>` : ""}
  </article>`;
-    })
-    .join("");
+    });
+  /* Matérias ativas: faixa horizontal (rolagem lateral). Arquivadas: grade normal embaixo. */
+  const ehArq = (h) => /^<article class="card[^"]*\sarq[\s"]/.test(h),
+    arqHtml = cardsHtml.filter(ehArq),
+    ativasHtml = cardsHtml.filter((h) => !ehArq(h)),
+    oldSc = $("#subj-hscroll"),
+    scrollX = oldSc ? oldSc.scrollLeft : 0;
+  g.innerHTML =
+    (ativasHtml.length
+      ? `<div class="subj-hscroll" id="subj-hscroll" tabindex="0" aria-label="Matérias: role para os lados">${ativasHtml.join("")}</div>`
+      : "") +
+    (arqHtml.length ? `<div class="grid subj-arq">${arqHtml.join("")}</div>` : "");
+  const novoSc = $("#subj-hscroll");
+  if (novoSc && scrollX) novoSc.scrollLeft = scrollX; /* mantém a posição ao re-renderizar */
   popId = null;
 }
 

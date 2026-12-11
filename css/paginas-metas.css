@@ -152,3 +152,19 @@ button.rx-d:hover{filter:brightness(1.08);outline:2px solid var(--flame);outline
 .pj-tb tr.on td{background:var(--bg);font-weight:700}
 .pj-tb td.sub{font-weight:400;font-size:.8rem}
 .seg button{white-space:nowrap}
+/* ===== Matérias ativas em faixa horizontal (Relatório e Planejamento > Planejar > Matérias) ===== */
+body{overflow-x:clip} /* 100vw inclui a barra de rolagem; isso evita rolagem lateral da página toda */
+#grid{display:block} /* #grid tinha display:grid (classe .grid); agora ele só guarda a faixa + as arquivadas */
+.subj-hscroll{
+  display:flex;flex-wrap:nowrap;align-items:flex-start;gap:20px;
+  /* "escapa" da largura máxima do .wrap e ocupa a tela inteira, da esquerda à direita */
+  width:100vw;margin-left:calc(50% - 50vw);
+  padding:4px 20px 18px;box-sizing:border-box;
+  overflow-x:auto;overflow-y:visible;
+  scroll-snap-type:x proximity;scroll-padding-left:20px;
+  -webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;
+}
+.subj-hscroll>.card{flex:0 0 clamp(290px,24vw,340px);scroll-snap-align:start}
+.subj-hscroll:focus-visible{outline:2px solid var(--c,currentColor);outline-offset:-2px}
+.subj-arq{margin-top:20px} /* arquivadas continuam na grade de antes */
+@media (max-width:640px){.subj-hscroll>.card{flex-basis:84vw}}
