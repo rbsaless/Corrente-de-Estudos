@@ -214,7 +214,7 @@
 <div class="cg-card"><h2>Restaurar aparência</h2><p class="sub">Volta tema, estilo e cor do calendário e o cronômetro ao padrão. Não apaga estudos nem matérias.</p>
 <div class="cg-row"><button type="button" class="btn" data-cg="reset">Restaurar padrões visuais</button></div></div>`;
   }
-  const BODY = { ap: pAp, ca: pCa, ma: pMa, cr: pCr, st: pSt, pr: pPr, lz: pLz, ho: () => (window.homeTabs ? window.homeTabs.cfgHtml() : ""), da: pDa };
+  const BODY = { ap: pAp, ca: pCa, ma: pMa, cr: pCr, st: pSt, pr: pPr, lz: pLz, ho: () => (window.homeTabs ? window.homeTabs.cfgHtml() : "") + (window.atalhos ? window.atalhos.cfgHtml() : ""), da: pDa };
 
   function build() {
     return `<div class="tabs cg-tabs" role="tablist" aria-label="Seções das configurações">${SECS.map(
@@ -240,6 +240,7 @@
       sec === "pr" ? !!(S.mp && S.mp.off) : 0,
       sec === "st" ? stkMin(fmt(now())) : 0,
       sec === "lz" ? [lzCfg().rate, lzCfg().bonus, lzCfg().warn] : 0,
+      sec === "ho" && window.atalhos ? window.atalhos.sig() : 0,
     ]);
     if (!force && key === lastKey && el.children.length) return;
     lastKey = key;

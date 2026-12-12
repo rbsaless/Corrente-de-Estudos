@@ -769,10 +769,84 @@ function idSet(t) {
     save();
   }
 }
+/* ===== Pausas programadas (sem cobrança de ociosidade) =====
+   S.idl.ps = cadastros {id,n,a:"HH:MM",b:"HH:MM",date:"AAAA-MM-DD"|null,rep:bool}
+   S.idl.pw = ocorrências do dia {k,a,b} (ms). Se você começa a estudar dentro da janela,
+   ela inteira é empurrada para frente pelo atraso (12:00-14:00 + estudo às 12:30 => 12:30-14:30). */
+function idPs() {
+  const d = idCfg();
+  d.ps = Array.isArray(d.ps) ? d.ps : [];
+  d.pw = Array.isArray(d.pw) ? d.pw : [];
+  return d;
+}
+function idWins(from, to) {
+  const d = idPs();
+  const x = new Date(from);
+  x.setHours(0, 0, 0, 0);
+  for (; x.getTime() <= to; x.setDate(x.getDate() + 1)) {
+    const day = fmt(new Date(x));
+    d.ps.forEach((p) => {
+      if (!(p.rep || p.date === day)) return;
+      if (p.rep && p.date && day < p.date) return;
+      const k = p.id + "@" + day;
+      if (d.pw.some((w) => w.k === k)) return;
+      const t = (h) => {
+        const [H, M] = h.split(":").map(Number),
+          y = new Date(x);
+        y.setHours(H, M, 0, 0);
+        return y.getTime();
+      };
+      let a = t(p.a),
+        b = t(p.b);
+      if (b <= a) b += 864e5;
+      d.pw.push({ k, a, b, n: p.n || "Pausa", day });
+    });
+  }
+  const lim = Date.now() - 8 * 864e5;
+  d.pw = d.pw.filter((w) => w.b > lim);
+  return d.pw;
+}
+function idShiftWin(t) {
+  const d = idPs();
+  idWins(t - 864e5, t + 864e5);
+  d.pw.forEach((w) => {
+    if (t > w.a && t < w.b && !w.sh) {
+      const dl = t - w.a;
+      w.a += dl;
+      w.b += dl;
+      w.sh = 1;
+    }
+  });
+}
+function idChargeSkip(a, n) {
+  const d = idPs();
+  const W = idWins(a, n)
+    .filter((w) => w.b > a && w.a < n)
+    .sort((p, q) => p.a - q.a);
+  let xp = 0,
+    c = a;
+  W.forEach((w) => {
+    if (w.a > c) xp += idCharge(c, w.a) || 0;
+    c = Math.max(c, w.b);
+  });
+  if (c < n) xp += idCharge(c, n) || 0;
+  return xp;
+}
+function idPsList() {
+  const d = idPs();
+  const r = d.ps
+    .map(
+      (p) =>
+        `<div class="row" style="align-items:center;gap:8px;margin:4px 0"><span>🍽️ <b>${esc(p.n || "Pausa")}</b> ${p.a}–${p.b} <small>${p.rep ? "todos os dias" : br(p.date)}</small></span><button class="ghost" data-ix="psdel" data-id="${p.id}">Remover</button></div>`,
+    )
+    .join("");
+  return `<h3 style="margin:14px 0 4px;font-size:1rem">Pausas programadas</h3><p class="sub" style="margin:0 0 6px">Nesses horários não cobra ociosidade. Se você começar a estudar dentro da pausa, ela é empurrada para frente pelo atraso (mantendo a duração).</p>${r || '<p class="sub">Nenhuma pausa cadastrada.</p>'}<div class="mgr"><label>Nome<input type="text" id="ps-n" value="Almoço"></label><label>Das<input type="time" id="ps-a" value="12:00"></label><label>Até<input type="time" id="ps-b" value="14:00"></label><label>Dia<input type="date" id="ps-d" value="${fmt(new Date())}"></label></div><label style="flex-direction:row;align-items:center;gap:8px;font-size:.9rem"><input type="checkbox" id="ps-r" style="width:auto"> Repetir todos os dias</label><button class="btn" data-ix="psadd">+ Cadastrar pausa</button>`;
+}
 function idStudy() {
   const d = idCfg();
   if (!d.on) return;
   idTick(true);
+  idShiftWin(Date.now());
   d.rt = null;
   d.aw = null;
   d.last = Date.now();
@@ -877,7 +951,7 @@ function idTick(quiet) {
     save();
     return;
   }
-  const xp = idCharge(a, n);
+  const xp = idChargeSkip(a, n);
   d.last = n;
   save();
   if (!quiet) {
@@ -895,6 +969,10 @@ function idState() {
   if (lzCfg().use) return "😴 Usando lazer";
   if (d.rt) return `${esc(d.rt.n)} até ${idHM(d.rt.e)}`;
   if (d.aw) return "🚶 Ocupado/Fora desde " + idHM(d.aw.s);
+  {
+    const w = idWins(Date.now(), Date.now()).find((w) => w.a <= Date.now() && w.b > Date.now());
+    if (w) return `🍽️ ${esc(w.n)} até ${idHM(w.b)} (sem cobrança)`;
+  }
   if (S.brk && S.brk.end > Date.now()) return "☕ Pausa da técnica";
   return `🔻 Ocioso · lazer ${lzS(b).replace("+", "")}${b <= 0 ? " · XP caindo" : ""}`;
 }
@@ -924,6 +1002,7 @@ function idHtml() {
     : `<div class="mgr"><label>Rotina<select id="id-n"><option>😴 Dormir</option><option>🍽️ Refeição</option><option>🏋️ Treino</option><option>✏️ Outra</option></select></label><label>Duração (min)<input type="number" id="id-m" min="1" max="1440" placeholder="ex.: 480"></label><label>ou termina às<input type="time" id="id-t"></label></div><button class="btn main" data-ix="rt">Iniciar rotina</button>`;
   return `<div class="mgs" id="idsec"><h2>🔻 Cobrança de ociosidade</h2>${pl}<div class="lzbig" id="idlive" style="font-size:1.1rem">${idState()}</div>
  <div class="mgf"><h3 style="margin:10px 0 4px;font-size:1rem">Rotina com término</h3>${rtBox}
+ ${idPsList()}
  <h3 style="margin:14px 0 4px;font-size:1rem">Ocupado/Fora</h3><p class="sub" style="margin:0 0 6px">Pausa a cobrança até você voltar.</p><button class="btn" data-ix="aw">${d.aw ? "✅ Voltei (encerrar)" : "🚶 Estou ocupado/fora"}</button>${d.aw ? `<p class="sub" style="margin:10px 0 4px">Esqueceu de clicar? Informe a hora em que você realmente voltou. O tempo entre essa hora e agora é cobrado como ociosidade.</p><div class="mgr"><label>Voltei às<input type="datetime-local" id="aw-x" value="${idDL(Date.now())}"></label></div><button class="btn" data-ix="awx">Encerrar com horário retroativo</button>` : ""}
  <h3 style="margin:14px 0 4px;font-size:1rem">Correção retroativa</h3><p class="sub" style="margin:0 0 6px">Devolve o lazer e o XP cobrados nesse intervalo (até 7 dias atrás).</p><div class="mgr"><label>De<input type="datetime-local" id="fx-a"></label><label>Até<input type="datetime-local" id="fx-b"></label></div><button class="btn" data-ix="fix">Corrigir período</button>
  <h3 style="margin:14px 0 4px;font-size:1rem">Cobrança retroativa</h3><p class="sub" style="margin:0 0 6px">O contrário da correção: cobra lazer e XP de um período passado em que você estava improdutivo, mas a cobrança estava pausada (pausa, rotina ou Ocupado/Fora esquecidos). Até 7 dias atrás. Trechos já cobrados e horários de estudo planejado são pulados automaticamente.</p><div class="mgr"><label>De<input type="datetime-local" id="cr-a"></label><label>Até<input type="datetime-local" id="cr-b"></label><label>Motivo (opcional)<input type="text" id="cr-n" maxlength="60" placeholder="ex.: almoço esquecido"></label></div><button class="btn" data-ix="chg">Cobrar período</button>
@@ -993,6 +1072,21 @@ document.addEventListener("click", (e) => {
     d.rt = { n: nm, s: n, e: end };
     d.aw = null;
     d.last = n;
+  } else if (a === "psadd") {
+    const pa = v("ps-a"),
+      pb = v("ps-b");
+    if (!pa || !pb || pa === pb) {
+      toast("Informe o horário da pausa.");
+      return;
+    }
+    idPs().ps.push({ id: "p" + Date.now(), n: v("ps-n") || "Pausa", a: pa, b: pb, date: v("ps-d") || fmt(new Date()), rep: !!($("#ps-r") && $("#ps-r").checked) });
+    d.pw = [];
+    toast("Pausa cadastrada.");
+  } else if (a === "psdel") {
+    const id = b.dataset.id || "";
+    idPs();
+    d.ps = d.ps.filter((p) => p.id !== id);
+    d.pw = d.pw.filter((w) => w.k.split("@")[0] !== id);
   } else if (a === "rtx") {
     d.rt = null;
     d.last = n;
