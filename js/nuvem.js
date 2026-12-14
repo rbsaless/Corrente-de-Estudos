@@ -34,6 +34,47 @@
       timeStyle: "short",
     });
 
+
+  /* ---------- confirmação dentro da página (substitui o confirm() nativo) ----------
+     Retorna uma Promise<boolean>. Não é fechada sozinha por navegadores automatizados. */
+  const esc = (t) =>
+    String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  function askConfirm(o) {
+    o = o || {};
+    return new Promise((resolve) => {
+      const d = document.createElement("dialog");
+      d.className = "ce-confirm";
+      const lines = (o.lines || [])
+        .map((l) => `<li>${esc(l)}</li>`)
+        .join("");
+      d.innerHTML = `<div class="dl">
+<h2 style="margin-top:0">${esc(o.title || "Confirmar")}</h2>
+<p style="margin:8px 0">${esc(o.text || "")}</p>
+${lines ? `<ul style="margin:8px 0;padding-left:20px;line-height:1.5">${lines}</ul>` : ""}
+<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px">
+<button class="btn" data-ce="no">${esc(o.cancelLabel || "Cancelar")}</button>
+<button class="btn main" data-ce="yes">${esc(o.okLabel || "Confirmar")}</button>
+</div></div>`;
+      d.style.maxWidth = "460px";
+      let res = false;
+      d.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-ce]");
+        if (!b) return;
+        res = b.dataset.ce === "yes";
+        d.close();
+      });
+      d.addEventListener("close", () => {
+        d.remove();
+        resolve(res);
+      });
+      document.body.appendChild(d);
+      d.showModal();
+      const no = d.querySelector('[data-ce="no"]');
+      if (no) no.focus();
+    });
+  }
+  window.askConfirm = askConfirm;
+
   function loadGsi() {
     return new Promise((res, rej) => {
       if (window.google && google.accounts && google.accounts.oauth2)
@@ -278,11 +319,17 @@
         main = files.find((f) => f.name === MAIN),
         mt = LS(KMT);
       if (main && main.modifiedTime !== mt) {
-        const ok = confirm(
-          mt
-            ? `O save na nuvem foi alterado em ${fdt(main.modifiedTime)} (talvez em outro aparelho) e este aparelho ainda não tem essa versão.\n\nSobrescrever mesmo assim com os dados DESTE aparelho?`
-            : `Já existe um save na nuvem (de ${fdt(main.modifiedTime)}).\n\nSobrescrever com os dados DESTE aparelho? (Se quiser pegar o da nuvem, cancele e use “Restaurar da nuvem”.)`,
-        );
+        const ok = await askConfirm({
+          title: "Sobrescrever o save da nuvem?",
+          text: mt
+            ? `O save na nuvem foi alterado em ${fdt(main.modifiedTime)} (talvez em outro aparelho) e este aparelho ainda não tem essa versão.`
+            : `Já existe um save na nuvem (de ${fdt(main.modifiedTime)}).`,
+          lines: [
+            "Se continuar, a nuvem passa a ter os dados DESTE aparelho.",
+            "Se quiser pegar o da nuvem, cancele e use “Restaurar da nuvem”.",
+          ],
+          okLabel: "Sobrescrever a nuvem",
+        });
         if (!ok) {
           status("Envio cancelado. Nada foi alterado na nuvem.");
           return false;
@@ -340,11 +387,26 @@
         );
         return;
       }
-      if (
-        !confirm(
-          `Restaurar o save da nuvem (${fdt(main.modifiedTime)})?\n\nIsso SUBSTITUI os dados deste aparelho.`,
-        )
-      ) {
+      const nSub = (() => {
+        try {
+          return S && Array.isArray(S.subjects) ? S.subjects.length : 0;
+        } catch (e) {
+          return 0;
+        }
+      })();
+      const okRest = await askConfirm({
+        title: "Restaurar o save da nuvem?",
+        text: "Isso SUBSTITUI os dados deste aparelho pelos da nuvem.",
+        lines: [
+          `Save da nuvem: ${fdt(main.modifiedTime)}`,
+          LS(KLAST)
+            ? `Última sincronização deste aparelho: ${fdt(LS(KLAST))}`
+            : "Este aparelho ainda não sincronizou com a nuvem.",
+          `Matérias/itens atuais neste aparelho: ${nSub}`,
+        ],
+        okLabel: "Substituir dados",
+      });
+      if (!okRest) {
         status("Restauração cancelada.");
         return;
       }
@@ -430,6 +492,7 @@
       `<h2 style="margin-top:0">☁ Nuvem (Google Drive)</h2>
 <p class="sub" style="margin-top:0">Seu save fica numa pasta escondida do app no <b>seu</b> Google Drive. Só a sua conta Google consegue ler. Uma cópia também é gravada em <b>Meu Drive › ${MIRROR}</b> (para outras aplicações lerem; a restauração usa sempre a pasta escondida). Em outro aparelho: abra o app, entre com a mesma conta e clique em <b>Restaurar da nuvem</b>.</p>
 <p id="gd-st" style="font-weight:700;margin:8px 0">${cid ? (last ? "Último envio/restauração neste aparelho: " + fdt(last) : "ID configurado. Falta o primeiro envio.") : "Ainda não configurado."}</p>
+${LS(KMT) ? `<p class="sub" style="margin:0 0 8px">Versão do save da nuvem carregada/enviada por este aparelho: <b>${fdt(LS(KMT))}</b></p>` : ""}
 <label class="sub" for="gd-cid">ID do cliente (Client ID) do Google</label>
 <div style="display:flex;gap:8px;margin:4px 0 10px"><input id="gd-cid" type="text" value="${cid.replace(/"/g, "&quot;")}" placeholder="123456-abc.apps.googleusercontent.com" style="flex:1;min-width:0;padding:9px;border-radius:10px;background:var(--bg);color:var(--ink);border:1px solid var(--line)"><button class="btn" data-gd="cid">Guardar ID</button></div>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn main" data-gd="save"${cid ? "" : " disabled"}>☁ Salvar agora</button><button class="btn" data-gd="rest"${cid ? "" : " disabled"}>⬇ Restaurar da nuvem</button><button class="btn" data-gd="out"${cid ? "" : " disabled"}>Desconectar</button></div>
@@ -495,11 +558,25 @@
         const r = new FileReader();
         r.onload = async () => {
           try {
-            const d = JSON.parse(r.result);
-            if (!Array.isArray(d.subjects)) throw 0;
-            if (
-              confirm("Importar vai substituir os dados atuais. Continuar?")
-            ) {
+            let d = JSON.parse(r.result),
+              savedAt = null;
+            /* aceita também o envelope da nuvem (corrente-save.json do Drive) */
+            if (d && !Array.isArray(d.subjects) && d.data && Array.isArray(d.data.subjects)) {
+              savedAt = d.savedAt || null;
+              d = d.data;
+            }
+            if (!d || !Array.isArray(d.subjects)) throw 0;
+            const okImp = await askConfirm({
+              title: "Importar backup?",
+              text: "Importar vai SUBSTITUIR os dados atuais deste aparelho.",
+              lines: [
+                `Arquivo: ${file.name}`,
+                savedAt ? `Save de: ${fdt(savedAt)}` : "Data do save: não informada no arquivo",
+                `Matérias/itens no arquivo: ${d.subjects.length}`,
+              ],
+              okLabel: "Substituir dados",
+            });
+            if (okImp) {
               const imgs = d._imgs;
               delete d._imgs;
               if (imgs && window.NT) await restoreImgs(imgs);
